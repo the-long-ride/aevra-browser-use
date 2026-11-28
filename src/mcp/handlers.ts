@@ -11,6 +11,7 @@ import {
   UNTRUSTED_RESULTS,
   type BrowserTabInfo,
 } from '../vendor.js';
+import { attachDiagnostics, clearSnapshotHistory } from './diagnostics.js';
 import { browserOperation, type BrowserOperation } from './operations.js';
 import { BROWSER_TOOLS, BROWSER_TOOL_NAMES } from './tools.js';
 import { validateArgs } from './validate.js';
@@ -192,9 +193,10 @@ async function pageTool(
 
   const operation = browserOperation(name, args, tabId);
   // Restamp before redacting: a redacted URL is no longer classifiable.
-  const shaped = reclassifyOrigins(await execute(runtime, operation), policy);
-  if (!UNTRUSTED_RESULTS.has(name)) return shaped;
-  const redacted = redactBrowserResult(shaped);
+  const rawResult = reclassifyOrigins(await execute(runtime, operation), policy);
+  const enriched = attachDiagnostics(runtime, operation, rawResult);
+  if (!UNTRUSTED_RESULTS.has(name)) return enriched;
+  const redacted = redactBrowserResult(enriched);
   return markUntrusted(
     Array.isArray(redacted.value) ? { result: redacted.value } : (redacted.value as object),
   );
@@ -215,6 +217,7 @@ export async function callBrowserTool(
     if (name === 'browser_status') return shape(await statusTool(runtime, policy));
     if (name === 'browser_connect') return shape(await connectTool(runtime, input, policy));
     if (name === 'browser_disconnect') {
+      clearSnapshotHistory(runtime);
       await runtime.disconnect();
       return shape({ disconnected: true });
     }

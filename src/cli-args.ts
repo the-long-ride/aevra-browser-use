@@ -1,3 +1,5 @@
+import type { BrowserFlavor } from './extension/firefox.js';
+import type { LogSummary } from './mcp/diagnostics.js';
 import { extractStartupPorts, type StartupPorts } from './startup-ports.js';
 
 export type Command = CommandBody & { startupPorts?: StartupPorts };
@@ -17,7 +19,11 @@ type CommandBody =
   | { command: 'status'; json: boolean; showToken: boolean }
   | { command: 'stop' }
   | { command: 'cdp'; port?: number }
-  | { command: 'extension-install'; dir?: string; yes: boolean }
+  | { command: 'extension-install'; dir?: string; browser?: BrowserFlavor; yes: boolean }
+  | { command: 'call'; tool: string; argsJson?: string }
+  | { command: 'tabs' }
+  | { command: 'snapshot'; mode: 'a11y' | 'vision'; compact: boolean; tabId?: string }
+  | { command: 'logs'; kind: LogSummary['kind']; limit: number; tabId?: string }
   | { command: 'version' }
   | { command: 'help' };
 
@@ -36,7 +42,10 @@ Usage:
   aevra-browser status [--json] [--show-token]
   aevra-browser stop                        stop the daemon
   aevra-browser cdp [--port <n>]            drive a browser started with --remote-debugging-port
-  aevra-browser extension install [--dir <path>] [--yes]
+  aevra-browser extension install [--browser chrome|firefox] [--dir <path>] [--yes]
+  aevra-browser call <tool> [--args <json>] invoke any browser_* MCP tool directly from CLI
+  aevra-browser tabs | snapshot [--mode a11y|vision] [--compact] [--tab <id>]
+  aevra-browser logs [--kind console|network] [--limit <n>] [--tab <id>]
   aevra-browser --version | --help
 
 Daemon listener options (serve, mcp, pair, cdp, ui, agent install):
@@ -182,13 +191,67 @@ function parseCommand(argv: string[]): CommandBody {
   if (first === 'extension') {
     const [sub, ...tail] = rest;
     if (sub !== 'install') throw new Error('extension requires a subcommand: install');
-    const flags = parseFlags(tail, ['dir'], ['yes']);
+    const flags = parseFlags(tail, ['dir', 'browser'], ['yes']);
     noPositionals(flags, 'extension install');
     const dir = flags.values.get('dir');
+    const browser = flags.values.get('browser');
+    if (browser !== undefined && browser !== 'chrome' && browser !== 'firefox') {
+      throw new Error('--browser must be chrome or firefox');
+    }
     return {
       command: 'extension-install',
       ...(typeof dir === 'string' ? { dir } : {}),
+      ...(browser === 'chrome' || browser === 'firefox' ? { browser } : {}),
       yes: flags.values.has('yes'),
+    };
+  }
+  if (first === 'call') {
+    const flags = parseFlags(rest, ['args'], []);
+    const [tool] = flags.positionals;
+    if (!tool || flags.positionals.length > 1)
+      throw new Error('call requires a single <tool> name');
+    const argsJson = flags.values.get('args');
+    return {
+      command: 'call',
+      tool,
+      ...(typeof argsJson === 'string' ? { argsJson } : {}),
+    };
+  }
+  if (first === 'tabs') {
+    noPositionals(parseFlags(rest, [], []), 'tabs');
+    return { command: 'tabs' };
+  }
+  if (first === 'snapshot') {
+    const flags = parseFlags(rest, ['mode', 'tab'], ['compact']);
+    noPositionals(flags, 'snapshot');
+    const mode = flags.values.get('mode') ?? 'a11y';
+    if (mode !== 'a11y' && mode !== 'vision') throw new Error('--mode must be a11y or vision');
+    const tabId = flags.values.get('tab');
+    return {
+      command: 'snapshot',
+      mode,
+      compact: flags.values.has('compact'),
+      ...(typeof tabId === 'string' ? { tabId } : {}),
+    };
+  }
+  if (first === 'logs') {
+    const flags = parseFlags(rest, ['kind', 'limit', 'tab'], []);
+    noPositionals(flags, 'logs');
+    const kind = flags.values.get('kind') ?? 'console';
+    if (kind !== 'console' && kind !== 'network') {
+      throw new Error('--kind must be console or network');
+    }
+    const rawLimit = flags.values.get('limit');
+    const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+      throw new Error('--limit must be an integer from 1 to 500');
+    }
+    const tabId = flags.values.get('tab');
+    return {
+      command: 'logs',
+      kind,
+      limit,
+      ...(typeof tabId === 'string' ? { tabId } : {}),
     };
   }
   throw new Error(`unknown command: ${first}`);

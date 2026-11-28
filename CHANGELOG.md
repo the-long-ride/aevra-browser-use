@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.0] - Unreleased
+
+### Added
+
+- Add Firefox MV3 extension packaging and installation alongside Chromium.
+- Add incremental browser snapshot deltas, console and network log summaries, and direct CLI execution.
+
+### Changed
+
+- Sync package and Web UI version metadata without changing the pinned upstream snapshots.
+
 ## [1.0.1] - 2026-11-06
 
 ### Changed

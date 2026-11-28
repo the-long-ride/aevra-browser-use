@@ -1,7 +1,7 @@
 # Aevra Browser — Architecture & Usage Guide for AI Assistants (llm.txt)
 
 > **Specification, Troubleshooting & Operator Reference for Language Models**
-> Version: 1.0.1
+> Version: 1.1.0
 > License: MIT
 > Author: the-long-ride (made by <3)
 > Repository: https://github.com/the-long-ride/aevra-browser-use

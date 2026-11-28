@@ -137,7 +137,7 @@ export const HTML = String.raw`<!doctype html>
                 <h3>Aevra Browser</h3>
                 <p class="muted">Local browser automation engine for AI assistants</p>
               </div>
-              <span class="about-version-badge" id="about-version">v1.0.1</span>
+              <span class="about-version-badge" id="about-version">v1.1.0</span>
             </div>
             <p class="about-description">
               Aevra Browser gives AI assistants deep, deterministic control over real web browsers
@@ -229,14 +229,14 @@ export const HTML = String.raw`<!doctype html>
           </p>
           <div class="modal-release-meta">
             <span class="modal-meta-label">Release Tag:</span>
-            <span class="modal-tag-pill" id="modal-tag-version">v1.0.1</span>
+            <span class="modal-tag-pill" id="modal-tag-version">v1.1.0</span>
           </div>
           <div class="modal-actions-grid">
-            <a id="modal-download-link" class="modal-btn primary" href="https://github.com/the-long-ride/aevra-browser-use/releases/download/v1.0.1/aevra-browser-extension.zip" target="_blank" rel="noreferrer" download>
+            <a id="modal-download-link" class="modal-btn primary" href="https://github.com/the-long-ride/aevra-browser-use/releases/download/v1.1.0/aevra-browser-extension.zip" target="_blank" rel="noreferrer" download>
               <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 12 3.5 7.5h3V1h3v6.5h3L8 12zm-7 2h14v1.5H1V14z"/></svg>
               <span>Download Extension (.zip)</span>
             </a>
-            <a id="modal-release-link" class="modal-btn" href="https://github.com/the-long-ride/aevra-browser-use/releases/tag/v1.0.1" target="_blank" rel="noreferrer">
+            <a id="modal-release-link" class="modal-btn" href="https://github.com/the-long-ride/aevra-browser-use/releases/tag/v1.1.0" target="_blank" rel="noreferrer">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11"/></svg>
               <span>View GitHub Release</span>
             </a>

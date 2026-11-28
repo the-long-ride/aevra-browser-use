@@ -1,6 +1,6 @@
 # Aevra Browser documentation
 
-Current product version: **1.0.1**.
+Current product version: **1.1.0**.
 
 - [Getting started, commands and configuration](../README.md)
 - [Release history](../CHANGELOG.md)

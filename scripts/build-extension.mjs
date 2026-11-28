@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { storeZip } from '../shared/aevra/scripts/lib/zip.mjs';
 
 // Builds the unmodified aevra extension with aevra's own packer, from the
 // pinned submodule, and copies the zip to build/aevra-browser-extension.zip.
@@ -76,3 +84,55 @@ const digest = createHash('sha256').update(readFileSync(zip)).digest('hex');
 writeFileSync(`${zip}.sha256`, `${digest}  aevra-browser-extension.zip\n`);
 console.log(`[build-extension] ${zip}`);
 console.log(`[build-extension] sha256 ${digest}`);
+
+const firefoxMod = join(root, 'dist', 'src', 'extension', 'firefox.js');
+if (!existsSync(firefoxMod)) {
+  const built = spawnSync(process.execPath, [join(root, 'scripts/build.mjs')], {
+    cwd: root,
+    stdio: 'inherit',
+    windowsHide: true,
+  });
+  assert.equal(built.status, 0, 'Compiling src/extension/firefox.ts failed');
+}
+const { FIREFOX_EXTENSION_FOLDER, patchFirefoxRuntimeJs, toFirefoxManifest } = await import(
+  new URL('../dist/src/extension/firefox.js', import.meta.url).href
+);
+
+function collectTree(dir, prefix = '') {
+  const entries = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) entries.push(...collectTree(full, rel));
+    else entries.push({ name: rel, data: readFileSync(full) });
+  }
+  return entries;
+}
+
+const unpackedDir = join(shared, 'apps', 'extension', 'build', 'aevra-extension');
+assert.ok(existsSync(unpackedDir), `the packer did not produce ${unpackedDir}`);
+const firefoxEntries = collectTree(unpackedDir).map((entry) => {
+  if (entry.name === 'manifest.json') {
+    const rewritten = toFirefoxManifest(JSON.parse(entry.data.toString('utf8')));
+    return {
+      name: `${FIREFOX_EXTENSION_FOLDER}/manifest.json`,
+      data: Buffer.from(`${JSON.stringify(rewritten, null, 2)}\n`, 'utf8'),
+    };
+  }
+  if (entry.name.endsWith('.js')) {
+    const patched = patchFirefoxRuntimeJs(entry.name, entry.data.toString('utf8'), {
+      strict: true,
+    });
+    return {
+      name: `${FIREFOX_EXTENSION_FOLDER}/${entry.name}`,
+      data: Buffer.from(patched, 'utf8'),
+    };
+  }
+  return { name: `${FIREFOX_EXTENSION_FOLDER}/${entry.name}`, data: entry.data };
+});
+const firefoxZip = join(outDir, 'aevra-browser-extension-firefox.zip');
+writeFileSync(firefoxZip, storeZip(firefoxEntries));
+const firefoxDigest = createHash('sha256').update(readFileSync(firefoxZip)).digest('hex');
+writeFileSync(`${firefoxZip}.sha256`, `${firefoxDigest}  aevra-browser-extension-firefox.zip\n`);
+console.log(`[build-extension] ${firefoxZip}`);
+console.log(`[build-extension] sha256 ${firefoxDigest}`);

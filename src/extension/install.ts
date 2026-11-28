@@ -2,14 +2,44 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from 'node:path';
 import { resolvePaths } from '../paths.js';
 import { readZipEntries, safeEntryPath } from './archive.js';
+import {
+  explainFirefoxInstall,
+  FIREFOX_EXTENSION_FOLDER,
+  firefoxExtensionZipUrl,
+  type BrowserFlavor,
+} from './firefox.js';
 
 export const EXTENSION_FOLDER = 'aevra-extension';
 export const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 export const DOWNLOAD_TIMEOUT_MS = 60_000;
 
-export function extensionZipUrl(version: string): string {
+export function extensionZipUrl(version: string, browser: BrowserFlavor = 'chrome'): string {
+  if (browser === 'firefox') return firefoxExtensionZipUrl(version);
   return `https://github.com/the-long-ride/aevra-browser-use/releases/download/v${version}/aevra-browser-extension.zip`;
 }
+
+function explainChrome(destination: string, log: (message: string) => void): void {
+  log('');
+  log('Load it into your browser:');
+  log('  1. Open chrome://extensions (edge://extensions on Edge)');
+  log('  2. Turn on Developer mode');
+  log(`  3. Select Load unpacked and choose ${destination}`);
+  log('');
+  // Chrome derives an unpacked extension's id from its folder path, and the
+  // pairing is bound to that id, so moving the folder silently unpairs it.
+  log('Keep that folder where it is - moving it changes the extension id');
+  log('and the browser has to be paired again.');
+  log('');
+  log('Then run `aevra-browser pair` and enter the code in the extension popup.');
+}
+
+const BROWSER_TARGETS: Record<
+  BrowserFlavor,
+  { folder: string; explain: (destination: string, log: (message: string) => void) => void }
+> = {
+  chrome: { folder: EXTENSION_FOLDER, explain: explainChrome },
+  firefox: { folder: FIREFOX_EXTENSION_FOLDER, explain: explainFirefoxInstall },
+};
 
 function tooLarge(): Error {
   return new Error('Downloaded archive is larger than aevra-browser will accept');
@@ -50,6 +80,8 @@ export async function downloadArchive(
 
 export interface InstallOptions {
   version: string;
+  /** Target browser flavor. Defaults to `'chrome'` (Chromium/Chrome/Edge/Brave). */
+  browser?: BrowserFlavor;
   /** Parent folder. Defaults to `<state>/extension`. */
   dir?: string;
   yes: boolean;
@@ -92,19 +124,12 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-function explain(destination: string, log: (message: string) => void): void {
-  log('');
-  log('Load it into your browser:');
-  log('  1. Open chrome://extensions (edge://extensions on Edge)');
-  log('  2. Turn on Developer mode');
-  log(`  3. Select Load unpacked and choose ${destination}`);
-  log('');
-  // Chrome derives an unpacked extension's id from its folder path, and the
-  // pairing is bound to that id, so moving the folder silently unpairs it.
-  log('Keep that folder where it is - moving it changes the extension id');
-  log('and the browser has to be paired again.');
-  log('');
-  log('Then run `aevra-browser pair` and enter the code in the extension popup.');
+function explain(
+  destination: string,
+  log: (message: string) => void,
+  browser: BrowserFlavor,
+): void {
+  BROWSER_TARGETS[browser].explain(destination, log);
 }
 
 /**
@@ -114,9 +139,11 @@ function explain(destination: string, log: (message: string) => void): void {
 export async function installExtension(options: InstallOptions): Promise<number> {
   const log = options.log ?? console.log;
   const error = options.error ?? console.error;
+  const browser: BrowserFlavor = options.browser ?? 'chrome';
+  const { folder } = BROWSER_TARGETS[browser];
   try {
     const parent = path.resolve(options.dir ?? options.defaultDir ?? resolvePaths().extensionDir);
-    const destination = path.join(parent, EXTENSION_FOLDER);
+    const destination = path.join(parent, folder);
     const conflict = options.checkParent?.(parent);
     if (conflict) {
       error(conflict);
@@ -131,22 +158,19 @@ export async function installExtension(options: InstallOptions): Promise<number>
       return 1;
     }
 
-    const url = extensionZipUrl(options.version);
+    const url = extensionZipUrl(options.version, browser);
     log(`Downloading ${url}`);
     const entries = readZipEntries(await options.download(url));
     const planned = entries.map((entry) => {
-      if (!entry.name.startsWith(`${EXTENSION_FOLDER}/`)) {
-        throw Object.assign(
-          new Error(`Archive entry is outside ${EXTENSION_FOLDER}/: ${entry.name}`),
-          {
-            code: 'EXTENSION_ARCHIVE_INVALID',
-          },
-        );
+      if (!entry.name.startsWith(`${folder}/`)) {
+        throw Object.assign(new Error(`Archive entry is outside ${folder}/: ${entry.name}`), {
+          code: 'EXTENSION_ARCHIVE_INVALID',
+        });
       }
       return { file: safeEntryPath(parent, entry.name), data: entry.data };
     });
     const incoming = manifestVersion(
-      entries.find((entry) => entry.name === `${EXTENSION_FOLDER}/manifest.json`)?.data.toString(),
+      entries.find((entry) => entry.name === `${folder}/manifest.json`)?.data.toString(),
     );
     // The folder may be shared with root Aevra: never replace a same-or-newer copy with this one.
     const order = existing && incoming ? compareVersions(existing, incoming) : -1;
@@ -155,7 +179,7 @@ export async function installExtension(options: InstallOptions): Promise<number>
     if (order >= 0 && !repair) {
       log(`Keeping extension ${existing} in ${destination} (this release carries ${incoming}).`);
       (options.onKept ?? options.onInstalled)?.(parent);
-      explain(destination, log);
+      explain(destination, log, browser);
       return 0;
     }
     if (occupied && !options.yes) {
@@ -177,7 +201,7 @@ export async function installExtension(options: InstallOptions): Promise<number>
     if (options.transaction) options.transaction(copy);
     else copy();
     log(`Unzipped ${planned.length} files into ${destination}`);
-    explain(destination, log);
+    explain(destination, log, browser);
     return 0;
   } catch (cause) {
     error(`extension install failed: ${cause instanceof Error ? cause.message : String(cause)}`);

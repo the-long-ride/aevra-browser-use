@@ -76,4 +76,6 @@ jobs:
           path: |
             build/aevra-browser-extension.zip
             build/aevra-browser-extension.zip.sha256
+            build/aevra-browser-extension-firefox.zip
+            build/aevra-browser-extension-firefox.zip.sha256
           if-no-files-found: error

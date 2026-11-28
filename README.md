@@ -25,7 +25,7 @@ Use this project for browser automation alongside your own browsing, with one lo
 
 - **One daemon, multiple clients:** stdio bridges share the paired browser instead of each starting its own extension server. The daemon stays available after an individual client exits.
 - **Two connection paths:** pair the Aevra extension for a browser profile, or attach through CDP to a browser you started with a debugging port.
-- **A bounded browser toolset:** ten `browser_*` tools expose navigation, observation and actions. `browser_execute_script` accepts a bounded action grammar; the drivers retain credential-field refusals and untrusted/redacted page results.
+- **A bounded browser toolset:** ten `browser_*` tools expose navigation, observation and actions. `browser_execute_script` accepts a bounded action grammar; the drivers retain credential-field refusals and untrusted/redacted page results. Repeat `browser_snapshot` calls on the same URL include an incremental `delta` diff, and `browser_logs` includes a structured console/network `summary`.
 - **A small local deployment:** Node.js 24+, an npm command and native TOML/JSONC configuration editing. stdio starts the daemon on demand; authenticated loopback HTTP is available for clients that need it.
 - **A stable upstream boundary:** the browser drivers are pinned to the Aevra v1.2.1 snapshot and the extension is built from the checked shared-source snapshot. Package and schema compatibility do not depend on the gateway running beside it.
 
@@ -57,6 +57,15 @@ The browser drivers remain pinned to **Aevra v1.2.1**. The shared extension and 
    choose **Load unpacked** and select the folder the command prints. Keep that
    folder where it is: Chrome derives the extension id from its path, and the
    pairing is bound to that id.
+
+   **Firefox (121+):**
+
+   ```bash
+   npx -y @the-long-ride/aevra-browser extension install --browser firefox
+   ```
+
+   Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...**,
+   and select `manifest.json` inside the printed `aevra-extension-firefox` folder.
 
 2. Pair the browser profile.
 
@@ -166,16 +175,20 @@ when neither product needs it.
 
 ## Commands
 
-| Command                                               | What it does                                                    |
-| ----------------------------------------------------- | --------------------------------------------------------------- |
-| `aevra-browser mcp`                                   | Stdio MCP server. Starts the daemon when none is running.       |
-| `aevra-browser serve`                                 | Runs the daemon in the foreground. Exits 0 if one already runs. |
-| `aevra-browser pair`                                  | Prints a one-time pairing code.                                 |
-| `aevra-browser unpair <id>` / `--all`                 | Removes one pairing. `--all` also invalidates every token.      |
-| `aevra-browser status [--json] [--show-token]`        | Shows the daemon, ports, connection state and paired profiles.  |
-| `aevra-browser stop`                                  | Stops the daemon.                                               |
-| `aevra-browser cdp [--port <n>]`                      | Attaches to a browser started with `--remote-debugging-port`.   |
-| `aevra-browser extension install [--dir <p>] [--yes]` | Downloads the extension zip and unpacks it safely.              |
+| Command                                                                           | What it does                                                          |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `aevra-browser mcp`                                                               | Stdio MCP server. Starts the daemon when none is running.             |
+| `aevra-browser serve`                                                             | Runs the daemon in the foreground. Exits 0 if one already runs.       |
+| `aevra-browser pair`                                                              | Prints a one-time pairing code.                                       |
+| `aevra-browser unpair <id>` / `--all`                                             | Removes one pairing. `--all` also invalidates every token.            |
+| `aevra-browser status [--json] [--show-token]`                                    | Shows the daemon, ports, connection state and paired profiles.        |
+| `aevra-browser stop`                                                              | Stops the daemon.                                                     |
+| `aevra-browser cdp [--port <n>]`                                                  | Attaches to a browser started with `--remote-debugging-port`.         |
+| `aevra-browser extension install [--browser chrome\|firefox] [--dir <p>] [--yes]` | Downloads the Chromium or Firefox extension zip and unpacks it.       |
+| `aevra-browser call <tool> [--args <json>]`                                       | Invokes any `browser_*` MCP tool directly from the CLI.               |
+| `aevra-browser tabs`                                                              | Lists open browser tabs via the daemon.                               |
+| `aevra-browser snapshot [--mode a11y\|vision] [--compact] [--tab <id>]`           | Captures an accessibility or vision snapshot (`--compact` one-liner). |
+| `aevra-browser logs [--kind console\|network] [--limit <n>] [--tab <id>]`         | Reads console or network logs with a structured summary.              |
 
 ## Ports and environment
 
@@ -246,7 +259,7 @@ can act on the paired browser, which suits a single-user machine.
 
 - Reconnect uses the saved pairing origin, including custom ports. The server must be available and the saved credential valid.
 - One loaded extension can switch between products by pairing port. Only one server controls it at a time; entering a fresh code switches the connection.
-- **No signed extension.** Install is load-unpacked, as with aevra.
+- **No signed extension.** Install is load-unpacked (Chromium) or **Load Temporary Add-on** (Firefox 121+, cleared when Firefox restarts; persistent unsigned loading requires Firefox Developer Edition or Nightly). Coordinate clicks/drags require Chromium's `debugger` API and return `BROWSER_NATIVE_INPUT_UNAVAILABLE` on Firefox.
 
 ## Development
 

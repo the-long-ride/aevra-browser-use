@@ -8,15 +8,15 @@ Welcome to the Aevra Browser repository knowledge map. This directory contains e
   - *Tags*: `daemon`, `process`, `lock`, `lifecycle`, `stdio-bridge`
   - *Sources*: `src/daemon/serve.ts`, `src/daemon/lock.ts`, `src/daemon/browser-runtime.ts`, `src/bridge/stdio-bridge.ts`, `src/paths.ts`
 - [MCP Protocol and Browser Tools Engine](architecture/mcp-protocol.md)
-  - *Summary*: Exposes 10 browser automation tools via JSON-RPC 2.0 stdio bridge and loopback HTTP transport with bearer token security.
+  - *Summary*: Exposes 10 browser automation tools via JSON-RPC 2.0 stdio bridge and loopback HTTP transport with bearer token security, snapshot deltas, and log summaries.
   - *Tags*: `mcp`, `tools`, `protocol`, `jsonrpc`, `automation`
-  - *Sources*: `src/daemon/mcp-http.ts`, `src/mcp/handlers.ts`, `src/mcp/tools.ts`, `src/mcp/schemas.ts`, `src/mcp/operations.ts`, `src/mcp/jsonrpc.ts`, `src/mcp/validate.ts`
+  - *Sources*: `src/daemon/mcp-http.ts`, `src/mcp/handlers.ts`, `src/mcp/diagnostics.ts`, `src/mcp/tools.ts`, `src/mcp/schemas.ts`, `src/mcp/operations.ts`, `src/mcp/jsonrpc.ts`, `src/mcp/validate.ts`
 
 ## Features & Integrations
 - [Browser Extension Pairing and Transport](features/extension-pairing.md)
-  - *Summary*: Ephemeral 8-character pairing codes, chrome-extension origin validation, persistent credentials, and GitHub release extension packaging.
-  - *Tags*: `extension`, `pairing`, `websocket`, `chromium`, `mv3`
-  - *Sources*: `src/daemon/pairing-server.ts`, `src/daemon/pairing-codes.ts`, `src/daemon/pairing-store.ts`, `src/extension/install.ts`, `src/extension/archive.ts`
+  - *Summary*: Ephemeral 8-character pairing codes, extension origin validation, Firefox MV3 support, persistent credentials, and GitHub release extension packaging.
+  - *Tags*: `extension`, `pairing`, `websocket`, `chromium`, `firefox`, `mv3`
+  - *Sources*: `src/daemon/pairing-server.ts`, `src/daemon/pairing-codes.ts`, `src/daemon/pairing-store.ts`, `src/extension/install.ts`, `src/extension/firefox.ts`, `src/extension/archive.ts`
 - [AI Agent Discovery and Integrations](features/agent-integration.md)
   - *Summary*: Automatic discovery, configuration, and provisioning for 6 AI coding assistants (Codex, Claude Code, OpenCode, Antigravity, Antigravity CLI, Antigravity IDE).
   - *Tags*: `agents`, `codex`, `claude-code`, `opencode`, `antigravity`, `integration`
@@ -30,4 +30,4 @@ Welcome to the Aevra Browser repository knowledge map. This directory contains e
 - [Startup Ports and Configuration Resolution](workflows/startup-ports-configuration.md)
   - *Summary*: Resolution precedence across CLI flags, environment variables, and config.json for pairing, MCP, and WebSocket listener ports.
   - *Tags*: `ports`, `configuration`, `precedence`, `cli`, `startup`
-  - *Sources*: `src/startup-ports.ts`, `src/cli-args.ts`, `src/cli-commands.ts`, `src/cli.ts`, `src/config.ts`, `src/config-cli.ts`, `src/version.ts`, `src/vendor.ts`
+  - *Sources*: `src/startup-ports.ts`, `src/cli-args.ts`, `src/cli-commands.ts`, `src/cli-exec.ts`, `src/cli.ts`, `src/config.ts`, `src/config-cli.ts`, `src/version.ts`, `src/vendor.ts`

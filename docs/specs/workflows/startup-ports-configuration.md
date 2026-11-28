@@ -54,8 +54,9 @@ Aevra Browser requires binding three loopback ports: pairing/settings HTTP (`pai
 
 ## Code map
 - `src/startup-ports.ts` — Port normalization, `--basePort` consecutive block derivation, environment variable mapping, and conflict validation.
-- `src/cli-args.ts` — Command-line argument tokenizer, command routing, and syntax verification.
-- `src/cli-commands.ts` — Execution handlers for CLI subcommands (`serve`, `pair`, `status`, `config`, `extension`).
+- `src/cli-args.ts` — Command-line argument tokenizer (`serve`, `pair`, `status`, `cdp`, `call`, `tabs`, `snapshot`, `logs`, `extension`, `agent`), command routing, and syntax verification.
+- `src/cli-commands.ts` — Execution handlers for CLI subcommands (`serve`, `pair`, `status`, `config`, `extension`, direct tool commands).
+- `src/cli-exec.ts` — Direct CLI execution wrapper for `call`, `tabs`, `snapshot --compact`, and `logs`.
 - `src/cli.ts` — Process entrypoint, global unhandled exception catcher, and exit code mapper.
 - `src/config.ts` — Persistent configuration storage and JSON serialization in `<stateDir>/config.json`.
 - `src/config-cli.ts` — CLI `aevra-browser config get/set/reset` management handler.

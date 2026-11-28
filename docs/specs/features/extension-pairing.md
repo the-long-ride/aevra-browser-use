@@ -19,7 +19,7 @@ source_fingerprint: "sha256:8602dc3ba36006df56a233dff018e99beedf376b4f9309fe25df
 # Browser Extension Pairing and Transport
 
 ## Purpose and boundaries
-Aevra Browser pairs with Chromium-based browsers (Chrome, Edge, Brave, Chromium) via an unpacked Manifest V3 (MV3) extension. Pairing establishes bidirectional, secure WebSocket communication over loopback without third-party cloud brokers or external servers. Ephemeral one-time pairing codes authenticate browser profile registrations, which persist in local storage.
+Aevra Browser pairs with Chromium-based browsers (Chrome, Edge, Brave, Chromium) and Firefox 121+ via unpacked Manifest V3 (MV3) extensions. Pairing establishes bidirectional, secure WebSocket communication over loopback without third-party cloud brokers or external servers. Ephemeral one-time pairing codes authenticate browser profile registrations, which persist in local storage.
 
 ## Observable behavior
 - **Pairing Code Generation**: `aevra-browser pair` (or UI action `Create pairing code`) mints a high-entropy 8-character uppercase alphanumeric code with a 5-minute time-to-live (TTL).
@@ -29,8 +29,8 @@ Aevra Browser pairs with Chromium-based browsers (Chrome, Edge, Brave, Chromium)
 - **Revocation**: Specific profiles can be revoked (`unpair <id>`), or all pairings invalidated at once (`unpair --all`), which immediately disconnects active extension WebSockets.
 
 ## Workflow
-1. **Extension Installation**: User downloads and unzips `aevra-browser-extension.zip` or runs `aevra-browser extension install`.
-2. **Developer Mode**: In `chrome://extensions`, user clicks **Load unpacked** pointing to the `aevra-extension` folder.
+1. **Extension Installation**: User downloads `aevra-browser-extension.zip` (or `aevra-browser-extension-firefox.zip`) via `aevra-browser extension install [--browser chrome|firefox]`.
+2. **Load in Browser**: In `chrome://extensions` click **Load unpacked** on `aevra-extension`; in `about:debugging#/runtime/this-firefox` click **Load Temporary Add-on...** on `aevra-extension-firefox/manifest.json`.
 3. **Code Creation**: User runs `aevra-browser pair` to generate an 8-character code.
 4. **Redemption**: User enters code and pairing port in the extension popup. The extension posts to `/api/browser/pair`.
 5. **WebSocket Link**: The extension establishes an authenticated WebSocket link to the daemon's extension listener port (`47843` by default).

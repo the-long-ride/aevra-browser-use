@@ -13,6 +13,7 @@ import { installExtension } from './extension/install.js';
 import type { Paths } from './paths.js';
 import { VERSION } from './version.js';
 import { runConfig, runUi } from './config-cli.js';
+import { runDirectTool } from './cli-exec.js';
 import { readyLines, START_STOP_LINE } from './cli-support.js';
 import os from 'node:os';
 import {
@@ -249,9 +250,21 @@ export async function runCommand(command: Command, ctx: CliContext): Promise<num
       return runStop(ctx);
     case 'cdp':
       return runCdp(ctx, command);
+    case 'call':
+    case 'tabs':
+    case 'snapshot':
+    case 'logs': {
+      const info = await findDaemon(ctx, true);
+      if (!info) {
+        ctx.err('BROWSER_DAEMON_UNAVAILABLE: could not start the aevra-browser daemon');
+        return 1;
+      }
+      return runDirectTool(ctx, info, command, callTool);
+    }
     case 'extension-install':
       return installExtension({
         version: VERSION,
+        ...(command.browser === undefined ? {} : { browser: command.browser }),
         ...(command.dir === undefined ? {} : { dir: command.dir }),
         yes: command.yes,
         download: ctx.download,

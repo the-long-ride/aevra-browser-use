@@ -34,7 +34,7 @@ Aevra Browser exposes ten browser control tools compliant with the Model Context
   9. `browser_status`: Reports connection state, attached tabs, and next-action guidance.
   10. `browser_disconnect`: Detaches from the active browser session.
 - **Security & Redaction**: Rejects file URLs and sensitive-origin navigation. Tokens and bearer secrets in URLs or snapshots are redacted.
-- **Dual Transport**: Supports `stdio` transport for native local subprocess integration and `http` transport with bearer credentials for persistent agents.
+- **Diagnostics Enrichment**: Repeat same-tab `browser_snapshot` (`a11y`) calls on the same URL include an incremental `delta` diff alongside `nodes`; `browser_logs` includes a structured `summary` (console level counts or network status classes). Direct CLI commands (`call`, `tabs`, `snapshot [--compact]`, `logs`) talk to the daemon over loopback HTTP.
 
 ## Workflow
 1. **Initialize**: Client sends JSON-RPC `initialize` request detailing protocol version and capabilities.

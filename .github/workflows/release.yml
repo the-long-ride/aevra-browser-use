@@ -116,6 +116,8 @@ jobs:
           gh release create "$RELEASE_TAG" \
             build/aevra-browser-extension.zip \
             build/aevra-browser-extension.zip.sha256 \
+            build/aevra-browser-extension-firefox.zip \
+            build/aevra-browser-extension-firefox.zip.sha256 \
             --verify-tag \
             --title "$RELEASE_TAG" \
             --notes-file release-notes.md

@@ -47,7 +47,7 @@ export const HTML = String.raw`<!doctype html>
             <div class="panel-head">
               <div>
                 <h3 id="runtime-title">Browser Connection</h3>
-                <p class="muted">Chromium MV3 extension &amp; CDP attachment</p>
+                <p class="muted">Chromium &amp; Firefox MV3 extension &amp; CDP attachment</p>
               </div>
               <span id="runtime-status" class="status-badge">Checking…</span>
             </div>

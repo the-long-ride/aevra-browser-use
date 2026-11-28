@@ -77,3 +77,12 @@ test('release target validates an existing versioned tag and emits its exact com
   git('-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-qm', 'another commit');
   assert.notEqual(run('v1.0.0-rc.1').status, 0, 'refuse a checkout different from the tag SHA');
 });
+
+test('CI and release workflows ship both Chromium and Firefox extension archives', () => {
+  for (const text of [ci, release]) {
+    assert.match(text, /build\/aevra-browser-extension\.zip/);
+    assert.match(text, /build\/aevra-browser-extension\.zip\.sha256/);
+    assert.match(text, /build\/aevra-browser-extension-firefox\.zip/);
+    assert.match(text, /build\/aevra-browser-extension-firefox\.zip\.sha256/);
+  }
+});

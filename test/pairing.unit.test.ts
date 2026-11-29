@@ -7,8 +7,10 @@ import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { PairingCodes } from '../src/daemon/pairing-codes.js';
 import { PairingStore } from '../src/daemon/pairing-store.js';
+import { FIREFOX_GECKO_ID } from '../src/extension/firefox.js';
 import {
   createPairingServer,
+  extensionOriginId,
   PairingError,
   redeemPairing,
   type RedeemDeps,
@@ -217,4 +219,76 @@ test('HTTP: invalid JSON is 400 and an oversized body is 413', async (t) => {
   const server = await listening(t, deps);
   assert.equal((await post(server, '/api/browser/pair', '{nope')).status, 400);
   assert.equal((await post(server, '/api/browser/pair', 'x'.repeat(20_000))).status, 413);
+});
+
+const FIREFOX_UUID = '5b0f6c1e-2d4a-4f7e-8a9b-0c1d2e3f4a5b';
+
+async function pairVia(
+  t: TestContext,
+  origin: string | undefined,
+  extensionId: string,
+): Promise<{ reply: Reply; store: PairingStore }> {
+  const { codes, deps, store } = setup(t);
+  const server = await listening(t, deps);
+  const { code } = codes.create();
+  const body = JSON.stringify({ code, extensionId, profileId: PROFILE_ID });
+  const headers: Record<string, string> = origin === undefined ? {} : { origin };
+  return { reply: await post(server, '/api/browser/pair', body, headers), store };
+}
+
+test('HTTP: a Firefox moz-extension Origin pairs, bound to the uuid in that Origin', async (t) => {
+  const { reply, store } = await pairVia(t, `moz-extension://${FIREFOX_UUID}`, FIREFOX_UUID);
+  assert.equal(reply.status, 200, reply.body);
+  assert.equal(store.pairings()[0]?.extensionId, FIREFOX_UUID);
+});
+
+test('HTTP: a Firefox popup that reports its gecko id is stored under the Origin uuid', async (t) => {
+  const { reply, store } = await pairVia(t, `moz-extension://${FIREFOX_UUID}`, FIREFOX_GECKO_ID);
+  assert.equal(reply.status, 200, reply.body);
+  assert.equal(store.pairings()[0]?.extensionId, FIREFOX_UUID);
+});
+
+test('HTTP: a malformed moz-extension Origin is refused', async (t) => {
+  const bad = [
+    'moz-extension://evil.com',
+    `moz-extension://${FIREFOX_UUID}/popup.html`,
+    `moz-extension://${FIREFOX_UUID}/`,
+    `moz-extension://${FIREFOX_UUID}.evil.com`,
+    `moz-extension://${FIREFOX_UUID}:8080`,
+    `moz-extension://${FIREFOX_UUID.slice(0, -1)}`,
+    `moz-extension://${FIREFOX_UUID}0`,
+    `moz-extension://${FIREFOX_UUID.toUpperCase()}`,
+    'moz-extension://',
+    `xmoz-extension://${FIREFOX_UUID}`,
+    `https://${FIREFOX_UUID}`,
+  ];
+  for (const origin of bad) {
+    const { reply, store } = await pairVia(t, origin, FIREFOX_UUID);
+    assert.equal(reply.status, 403, origin);
+    assert.equal(store.pairings().length, 0, origin);
+  }
+});
+
+test('HTTP: a pairing is bound to the Origin extension id (chrome and firefox)', async (t) => {
+  const otherChrome = 'ponmlkjihgfedcbaponmlkjihgfedcba';
+  const chrome = await pairVia(t, `chrome-extension://${EXTENSION_ID}`, otherChrome);
+  assert.equal(chrome.reply.status, 400);
+  assert.deepEqual(JSON.parse(chrome.reply.body), { error: { code: 'EXTENSION_ID_INVALID' } });
+  assert.equal(chrome.store.pairings().length, 0);
+
+  const otherUuid = '11111111-2222-4333-8444-555555555555';
+  const firefox = await pairVia(t, `moz-extension://${FIREFOX_UUID}`, otherUuid);
+  assert.equal(firefox.reply.status, 400);
+  assert.equal(firefox.store.pairings().length, 0);
+
+  // A chrome-extension Origin never takes the gecko id.
+  const gecko = await pairVia(t, `chrome-extension://${EXTENSION_ID}`, FIREFOX_GECKO_ID);
+  assert.equal(gecko.reply.status, 400);
+});
+
+test('extensionOriginId accepts only exact chrome and firefox extension origins', () => {
+  assert.equal(extensionOriginId(`chrome-extension://${EXTENSION_ID}`), EXTENSION_ID);
+  assert.equal(extensionOriginId(`moz-extension://${FIREFOX_UUID}`), FIREFOX_UUID);
+  assert.equal(extensionOriginId('moz-extension://evil.com'), null);
+  assert.equal(extensionOriginId(`chrome-extension://${EXTENSION_ID}/x`), null);
 });

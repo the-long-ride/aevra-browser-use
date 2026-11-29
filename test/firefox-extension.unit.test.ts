@@ -14,7 +14,15 @@ import {
   toFirefoxManifest,
 } from '../src/extension/firefox.js';
 import { extensionZipUrl, installExtension } from '../src/extension/install.js';
+import {
+  CHROME_EXTENSION_ZIP,
+  FIREFOX_EXTENSION_ZIP,
+  RELEASE_DOWNLOAD_BASE,
+} from '../src/extension/release.js';
 import { buildZip } from './helpers/zip.js';
+
+// Tests run from .test-dist/test, two levels below the repository root.
+const repoRoot = path.join(import.meta.dirname, '..', '..');
 
 function tempDir(t: TestContext): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'aevra-firefox-'));
@@ -58,7 +66,7 @@ test('toFirefoxManifest converts MV3 service worker, options_page, permissions, 
   assert.equal('options_ui' in minimal, false);
 });
 
-test('patchFirefoxRuntimeJs patches only withDebuggerViewport in native-click.js and handles console fallback', () => {
+test('patchFirefoxRuntimeJs patches only withDebuggerViewport in native-click.js', () => {
   const nativeClickSample = [
     'function attachTarget(tabId, deadline) {',
     '    return chrome.debugger.attach({ tabId }, "1.3");',
@@ -93,23 +101,6 @@ test('patchFirefoxRuntimeJs patches only withDebuggerViewport in native-click.js
       }),
     /did not match/,
   );
-
-  const consoleSample = [
-    'if (!frame?.documentId)',
-    '    return [];',
-    'return consoleLogs.filter((row) => row.tabId === id && row.documentId === frame.documentId);',
-  ].join('\n');
-  const patchedConsole = patchFirefoxRuntimeJs('apps/extension/src/console-logs.js', consoleSample);
-  assert.match(patchedConsole, /const docId = frame\.documentId \?\? `tab-\$\{id\}`/);
-  assert.match(patchedConsole, /row\.documentId === docId/);
-
-  const swSample = [
-    'if (sender?.tab?.id !== undefined && sender.frameId === 0 && sender.documentId)',
-    '  recordConsoleLog(text, level, { tabId: sender.tab.id, documentId: sender.documentId, });',
-  ].join('\n');
-  const patchedSw = patchFirefoxRuntimeJs('apps/extension/src/service-worker.js', swSample);
-  assert.equal(patchedSw.includes('&& sender.documentId'), false);
-  assert.match(patchedSw, /sender\.documentId \?\? `tab-\$\{sender\.tab\.id\}`/);
 
   assert.equal(
     patchFirefoxRuntimeJs('apps/extension/src/other.js', 'const x = 1;'),
@@ -209,4 +200,49 @@ test('installExtension installs Firefox bundle into aevra-extension-firefox and 
     readFileSync(path.join(badDir, FIREFOX_EXTENSION_FOLDER, 'manifest.json'), 'utf8'),
     '{}',
   );
+});
+
+test('explainFirefoxInstall says what the nested release zip is for', () => {
+  const lines: string[] = [];
+  explainFirefoxInstall('/tmp/aevra-extension-firefox', (line) => lines.push(line));
+  const joined = lines.join('\n');
+  assert.match(joined, /aevra-browser-extension-firefox\.zip/);
+  assert.match(joined, /aevra-browser extension install/);
+  assert.match(joined, /aevra-extension-firefox\/manifest\.json/);
+  assert.match(readFileSync(path.join(repoRoot, 'README.md'), 'utf8'), /nests that folder/);
+});
+
+test('release names and the download base have a single source', () => {
+  assert.equal(
+    firefoxExtensionZipUrl('2.3.4'),
+    `${RELEASE_DOWNLOAD_BASE}/v2.3.4/${FIREFOX_EXTENSION_ZIP}`,
+  );
+  assert.equal(
+    extensionZipUrl('2.3.4', 'chrome'),
+    `${RELEASE_DOWNLOAD_BASE}/v2.3.4/${CHROME_EXTENSION_ZIP}`,
+  );
+  for (const file of ['src/extension/firefox.ts', 'src/extension/install.ts']) {
+    const text = readFileSync(path.join(repoRoot, file), 'utf8');
+    assert.equal(text.includes('github.com'), false, `${file} repeats the release URL`);
+    assert.equal(/aevra-browser-extension/.test(text.replace(/\/\/.*$/gm, '')), false, file);
+  }
+});
+
+test('the extension build script takes names from release.ts and always compiles first', () => {
+  const script = readFileSync(path.join(repoRoot, 'scripts/build-extension.mjs'), 'utf8');
+  for (const literal of [
+    "'aevra-browser-extension.zip'",
+    "'aevra-browser-extension-firefox.zip'",
+    "'aevra-extension'",
+    'aevra-browser-extension.zip\n',
+    'aevra-browser-extension-firefox.zip\n',
+  ]) {
+    assert.equal(script.includes(literal), false, `build-extension.mjs hard-codes ${literal}`);
+  }
+  assert.match(script, /dist\/src\/extension\/release\.js/);
+  // No "only build when firefox.js is missing" shortcut: a stale dist/ must never be packaged.
+  assert.equal(/existsSync\(firefoxMod\)|firefoxMod/.test(script), false);
+  const compile = script.indexOf("scripts/build.mjs'");
+  assert.ok(compile > 0, 'the script compiles src/');
+  assert.ok(compile < script.indexOf("dist/src/extension/firefox.js'"), 'compile precedes import');
 });

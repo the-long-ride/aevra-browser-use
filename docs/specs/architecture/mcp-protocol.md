@@ -34,7 +34,7 @@ Aevra Browser exposes ten browser control tools compliant with the Model Context
   9. `browser_status`: Reports connection state, attached tabs, and next-action guidance.
   10. `browser_disconnect`: Detaches from the active browser session.
 - **Security & Redaction**: Rejects file URLs and sensitive-origin navigation. Tokens and bearer secrets in URLs or snapshots are redacted.
-- **Diagnostics Enrichment**: Repeat same-tab `browser_snapshot` (`a11y`) calls on the same URL include an incremental `delta` diff alongside `nodes`; `browser_logs` includes a structured `summary` (console level counts or network status classes). Direct CLI commands (`call`, `tabs`, `snapshot [--compact]`, `logs`) talk to the daemon over loopback HTTP.
+- **Diagnostics Enrichment**: Repeat same-tab `browser_snapshot` (`a11y`) calls on the same URL include an incremental `delta` diff alongside `nodes`. Baselines are kept per MCP client (a digest of its bearer token) and tab, and are cleared when the browser connection changes (disconnect, connect, revoked pairing, shutdown, dropped extension socket); `browser_logs` includes a structured `summary` (console level counts or network status classes). Direct CLI commands (`call`, `tabs`, `snapshot [--compact]`, `logs`) talk to the daemon over loopback HTTP.
 
 ## Workflow
 1. **Initialize**: Client sends JSON-RPC `initialize` request detailing protocol version and capabilities.

@@ -8,14 +8,14 @@ import {
   firefoxExtensionZipUrl,
   type BrowserFlavor,
 } from './firefox.js';
+import { CHROME_EXTENSION_FOLDER, CHROME_EXTENSION_ZIP, releaseAssetUrl } from './release.js';
 
-export const EXTENSION_FOLDER = 'aevra-extension';
 export const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 export const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 export function extensionZipUrl(version: string, browser: BrowserFlavor = 'chrome'): string {
   if (browser === 'firefox') return firefoxExtensionZipUrl(version);
-  return `https://github.com/the-long-ride/aevra-browser-use/releases/download/v${version}/aevra-browser-extension.zip`;
+  return releaseAssetUrl(version, CHROME_EXTENSION_ZIP);
 }
 
 function explainChrome(destination: string, log: (message: string) => void): void {
@@ -37,7 +37,7 @@ const BROWSER_TARGETS: Record<
   BrowserFlavor,
   { folder: string; explain: (destination: string, log: (message: string) => void) => void }
 > = {
-  chrome: { folder: EXTENSION_FOLDER, explain: explainChrome },
+  chrome: { folder: CHROME_EXTENSION_FOLDER, explain: explainChrome },
   firefox: { folder: FIREFOX_EXTENSION_FOLDER, explain: explainFirefoxInstall },
 };
 

@@ -7,6 +7,14 @@
 - Add Firefox MV3 extension packaging and installation alongside Chromium.
 - Add incremental browser snapshot deltas, console and network log summaries, and direct CLI execution.
 
+### Fixed
+
+- Accept Firefox `moz-extension://<uuid>` origins when pairing, bound to that extension id.
+- Keep snapshot delta baselines per MCP client and clear them whenever the browser connection changes.
+- Firefox console logs without a `documentId` are scoped to the current page origin and fail closed, instead of a per-tab key.
+- The CLI reports a non-JSON or HTTP error reply from the daemon as an error with a non-zero exit.
+- The extension build always recompiles `src/` first and takes archive names from one shared module.
+
 ### Changed
 
 - Sync package and Web UI version metadata without changing the pinned upstream snapshots.

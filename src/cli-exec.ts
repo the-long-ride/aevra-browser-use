@@ -8,7 +8,7 @@ export type ToolCaller = (
   info: LockInfo,
   name: string,
   args: unknown,
-) => Promise<{ isError: boolean; body: unknown }>;
+) => Promise<{ isError: boolean; body: unknown; failure?: string }>;
 
 function resolveToolRequest(
   command: Extract<Command, { command: 'call' | 'tabs' | 'snapshot' | 'logs' }>,
@@ -53,6 +53,11 @@ export async function runDirectTool(
     return 2;
   }
   const res = await callTool(ctx, info, req.tool, req.args);
+  if (res.failure) {
+    // The daemon did not answer with a tool result: say why instead of printing `null`.
+    ctx.err(res.failure);
+    return 1;
+  }
   const record =
     res.body && typeof res.body === 'object' ? (res.body as Record<string, unknown>) : null;
   if (

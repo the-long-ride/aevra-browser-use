@@ -23,7 +23,7 @@ Aevra Browser pairs with Chromium-based browsers (Chrome, Edge, Brave, Chromium)
 
 ## Observable behavior
 - **Pairing Code Generation**: `aevra-browser pair` (or UI action `Create pairing code`) mints a high-entropy 8-character uppercase alphanumeric code with a 5-minute time-to-live (TTL).
-- **Origin Gate**: `POST /api/browser/pair` strictly requires an Origin header matching `chrome-extension://<extensionId>`. Ordinary webpage origins (`http://`, `https://`) are rejected with 403 Forbidden.
+- **Origin Gate**: `POST /api/browser/pair` accepts only an exact `chrome-extension://<32 letters a-p>` or Firefox `moz-extension://<uuid>` Origin (nothing after the id). Ordinary webpage origins and malformed extension origins are rejected with 403 Forbidden. The pairing is bound to the extension id that Origin names: a mismatching `extensionId` is `EXTENSION_ID_INVALID`, and a Firefox popup that reports its gecko id is stored under the Origin uuid. The extension WebSocket listener in the pinned aevra source still accepts only `chrome-extension://` origins.
 - **Single-Use Redemption**: Each code can only be redeemed once. Redeeming returns a cryptographic session token and WebSocket URL.
 - **Persistent Pairing Profiles**: Successfully paired browser extension IDs and profile names are saved in `<stateDir>/pairings.json`.
 - **Revocation**: Specific profiles can be revoked (`unpair <id>`), or all pairings invalidated at once (`unpair --all`), which immediately disconnects active extension WebSockets.

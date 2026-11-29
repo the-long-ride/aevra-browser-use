@@ -4,6 +4,8 @@
  * MV3 package (Firefox 121+) without mutating the verified shared Chromium snapshot.
  */
 
+import { FIREFOX_EXTENSION_ZIP, releaseAssetUrl } from './release.js';
+
 export type BrowserFlavor = 'chrome' | 'firefox';
 
 export const FIREFOX_GECKO_ID = 'aevra-browser@the-long-ride.dev';
@@ -11,7 +13,7 @@ export const FIREFOX_MIN_VERSION = '121.0';
 export const FIREFOX_EXTENSION_FOLDER = 'aevra-extension-firefox';
 
 export function firefoxExtensionZipUrl(version: string): string {
-  return `https://github.com/the-long-ride/aevra-browser-use/releases/download/v${version}/aevra-browser-extension-firefox.zip`;
+  return releaseAssetUrl(version, FIREFOX_EXTENSION_ZIP);
 }
 
 /**
@@ -48,12 +50,112 @@ export function toFirefoxManifest(
   return out;
 }
 
+type Rule = readonly [label: string, pattern: RegExp | string, replacement: string];
+
+/** Applies each rule once; in strict mode a rule that finds nothing is an error. */
+function applyRules(
+  fileName: string,
+  source: string,
+  rules: readonly Rule[],
+  options: { strict?: boolean },
+): string {
+  let out = source;
+  for (const [label, pattern, replacement] of rules) {
+    const next = out.replace(pattern, () => replacement);
+    if (options.strict && next === out) {
+      throw new Error(`Firefox patch pattern did not match ${fileName} (${label})`);
+    }
+    out = next;
+  }
+  return out;
+}
+
+/**
+ * Chromium keys console logs by `documentId`, which is unique to one page load.
+ * Firefox does not always supply it, and a per-tab key would let `browser_logs`
+ * return what an earlier page on another host wrote. Without a documentId this
+ * keeps only entries recorded for the page origin the top frame has now, and
+ * fails closed (no logs) when either origin is missing or the opaque "null".
+ */
+function patchConsoleLogs(fileName: string, source: string, options: { strict?: boolean }): string {
+  return applyRules(
+    fileName,
+    source,
+    [
+      [
+        'record guard',
+        /if\s*\(!source\?\.documentId\s*\|\|\s*!Number\.isInteger\(source\.tabId\)\)/,
+        'if (!(source?.documentId || source?.origin) || !Number.isInteger(source.tabId))',
+      ],
+      [
+        'page origin probe',
+        /func:\s*\(\)\s*=>\s*undefined,/,
+        'func: () => globalThis.location?.origin,',
+      ],
+      [
+        'document guard',
+        /if\s*\(!frame\?\.documentId\)\s*return\s*\[\];/,
+        'if (!frame) return [];\n' +
+          '    const docId = frame.documentId;\n' +
+          '    const pageOrigin = typeof frame.result === "string" ? frame.result : "";\n' +
+          '    if (!docId && (!pageOrigin || pageOrigin === "null")) return [];',
+      ],
+      [
+        'row filter',
+        /row\.documentId === frame\.documentId/,
+        '(docId ? row.documentId === docId : row.origin === pageOrigin)',
+      ],
+    ],
+    options,
+  );
+}
+
+/**
+ * Records the sender page's origin with each console entry (taken from the
+ * browser-supplied `sender.url`, never from the page's own message), and keeps
+ * the per-tab clear on navigation that Aevra's service worker already has.
+ */
+function patchServiceWorker(fileName: string, source: string, options: { strict?: boolean }) {
+  const out = applyRules(
+    fileName,
+    source,
+    [
+      [
+        'sender guard',
+        'sender?.tab?.id !== undefined && sender.frameId === 0 && sender.documentId',
+        'sender?.tab?.id !== undefined && sender.frameId === 0',
+      ],
+      [
+        'sender origin',
+        /documentId: sender\.documentId,/,
+        'documentId: sender.documentId,\n' +
+          '                    origin: (() => {\n' +
+          '                        try {\n' +
+          '                            return new URL(sender.url).origin;\n' +
+          '                        } catch {\n' +
+          '                            return undefined;\n' +
+          '                        }\n' +
+          '                    })(),',
+      ],
+    ],
+    options,
+  );
+  if (
+    options.strict &&
+    !/changeInfo\.status === 'loading'[\s\S]{0,80}clearConsoleLogs\(tabId\)/.test(out)
+  ) {
+    throw new Error(`Firefox patch pattern did not match ${fileName} (clear on navigation)`);
+  }
+  return out;
+}
+
 /**
  * Applies minimal runtime shims to compiled JS files inside the Firefox package:
  * 1. `native-click.js`: Firefox lacks `chrome.debugger`; bypass temporary debugger
  *    viewport attach/detach so `captureVisibleTab` vision snapshots work natively.
  * 2. `console-logs.js` & `service-worker.js`: Firefox does not always populate
- *    Chromium's `documentId`, so fall back cleanly to a per-tab key.
+ *    Chromium's `documentId`, so console logs fall back to the page origin and
+ *    fail closed (see `patchConsoleLogs`).
  */
 export function patchFirefoxRuntimeJs(
   fileName: string,
@@ -83,33 +185,8 @@ export function patchFirefoxRuntimeJs(
     }
     return out;
   }
-  if (fileName.endsWith('/console-logs.js')) {
-    const out = source
-      .replace(
-        /if\s*\(!frame\?\.documentId\)\s*return\s*\[\];/,
-        'if (!frame) return [];\n    const docId = frame.documentId ?? `tab-${id}`;',
-      )
-      .replace('row.documentId === frame.documentId', 'row.documentId === docId');
-    if (options.strict && !out.includes('docId')) {
-      throw new Error(`Firefox patch pattern did not match ${fileName}`);
-    }
-    return out;
-  }
-  if (fileName.endsWith('/service-worker.js')) {
-    const out = source
-      .replace(
-        'sender?.tab?.id !== undefined && sender.frameId === 0 && sender.documentId',
-        'sender?.tab?.id !== undefined && sender.frameId === 0',
-      )
-      .replace(
-        'documentId: sender.documentId,',
-        'documentId: sender.documentId ?? `tab-${sender.tab.id}`,',
-      );
-    if (options.strict && out.includes('&& sender.documentId')) {
-      throw new Error(`Firefox patch pattern did not match ${fileName}`);
-    }
-    return out;
-  }
+  if (fileName.endsWith('/console-logs.js')) return patchConsoleLogs(fileName, source, options);
+  if (fileName.endsWith('/service-worker.js')) return patchServiceWorker(fileName, source, options);
   return source;
 }
 
@@ -124,4 +201,9 @@ export function explainFirefoxInstall(destination: string, log: (message: string
   log('with xpinstall.signatures.required=false, or load via web-ext / about:debugging.');
   log('');
   log('Then run `aevra-browser pair` and enter the code in the extension popup.');
+  log('');
+  // The release zip nests everything in aevra-extension-firefox/, which is the
+  // layout `extension install` expects: do not point Firefox at the zip itself.
+  log(`The release zip (${FIREFOX_EXTENSION_ZIP}) is for \`aevra-browser extension install\`,`);
+  log(`or unzip it and load ${FIREFOX_EXTENSION_FOLDER}/manifest.json yourself.`);
 }

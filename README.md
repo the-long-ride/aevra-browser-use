@@ -66,6 +66,9 @@ The browser drivers remain pinned to **Aevra v1.2.1**. The shared extension and 
 
    Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on...**,
    and select `manifest.json` inside the printed `aevra-extension-firefox` folder.
+   The release zip `aevra-browser-extension-firefox.zip` nests that folder: use it
+   with `aevra-browser extension install --browser firefox`, or unzip it and load
+   `aevra-extension-firefox/manifest.json`; Firefox cannot load the zip itself.
 
 2. Pair the browser profile.
 

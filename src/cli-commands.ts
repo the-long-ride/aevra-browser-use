@@ -71,9 +71,32 @@ async function callTool(ctx: CliContext, info: LockInfo, name: string, args: unk
     method: 'tools/call',
     params: { name, arguments: args },
   });
+  const failed = (code: string, message: string) => ({
+    isError: true,
+    body: { error: { code, message } },
+    failure: `${code}: ${message}`,
+  });
+  if (reply.status !== 200) {
+    // A 401 or 403 carries `{ error: { code, message } }`; anything else is not ours to trust.
+    const code = String(reply.json?.error?.code ?? `HTTP_${reply.status}`);
+    const message = String(
+      reply.json?.error?.message ?? `The daemon answered with HTTP ${reply.status}`,
+    );
+    return failed(code, message);
+  }
+  if (reply.json?.error) {
+    return failed('MCP_ERROR', String(reply.json.error.message ?? 'The daemon returned an error'));
+  }
   const result = reply.json?.result;
   const text = result?.content?.[0]?.text;
-  return { isError: Boolean(result?.isError) || !text, body: text ? JSON.parse(text) : null };
+  if (typeof text !== 'string') {
+    return failed('INVALID_RESPONSE', 'The daemon reply has no tool result');
+  }
+  try {
+    return { isError: Boolean(result?.isError), body: JSON.parse(text) };
+  } catch {
+    return failed('INVALID_RESPONSE', 'The daemon reply is not valid JSON');
+  }
 }
 
 async function runServe(

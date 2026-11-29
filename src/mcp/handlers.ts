@@ -163,6 +163,7 @@ async function pageTool(
   name: string,
   args: Args,
   policy: Policy,
+  session?: string,
 ): Promise<unknown> {
   // `browser_tabs open` sends the browser somewhere exactly as navigate does,
   // so it gets the same origin and exfiltration checks.
@@ -194,7 +195,7 @@ async function pageTool(
   const operation = browserOperation(name, args, tabId);
   // Restamp before redacting: a redacted URL is no longer classifiable.
   const rawResult = reclassifyOrigins(await execute(runtime, operation), policy);
-  const enriched = attachDiagnostics(runtime, operation, rawResult);
+  const enriched = attachDiagnostics(runtime, operation, rawResult, session);
   if (!UNTRUSTED_RESULTS.has(name)) return enriched;
   const redacted = redactBrowserResult(enriched);
   return markUntrusted(
@@ -206,6 +207,8 @@ export async function callBrowserTool(
   runtime: BrowserRuntimeApi,
   name: string,
   args: unknown,
+  /** The calling MCP client; snapshot baselines are kept per client and tab. */
+  session?: string,
 ): Promise<ToolResult> {
   try {
     if (!BROWSER_TOOL_NAMES.has(name)) {
@@ -221,7 +224,7 @@ export async function callBrowserTool(
       await runtime.disconnect();
       return shape({ disconnected: true });
     }
-    return shape(await pageTool(runtime, name, input, policy));
+    return shape(await pageTool(runtime, name, input, policy, session));
   } catch (error) {
     return errorResult(error);
   }

@@ -31,7 +31,8 @@ export interface AdminHooks {
 export interface McpHttpDeps {
   verifyClient?(token: string): boolean;
   token: string;
-  handle: (message: unknown) => Promise<object | null>;
+  /** `client` is a stable, non-secret id of the bearer token that made the call. */
+  handle: (message: unknown, client: string) => Promise<object | null>;
   admin?: AdminHooks;
 }
 
@@ -46,6 +47,12 @@ function bearerOk(request: IncomingMessage, token: string): boolean {
   if (!match) return false;
   // Equal-length digests, so neither the token nor its length leaks through timing.
   return timingSafeEqual(digest(match[1] as string), digest(token));
+}
+
+/** Identifies a caller by a digest of its token, so the token itself is never kept. */
+function clientOf(request: IncomingMessage): string {
+  const token = /^Bearer (.+)$/.exec(String(request.headers.authorization ?? ''))?.[1] ?? '';
+  return digest(token).toString('hex').slice(0, 16);
 }
 
 function checkOrigin(request: IncomingMessage): void {
@@ -84,7 +91,7 @@ async function handleMcp(
     });
     return;
   }
-  const reply = await deps.handle(message);
+  const reply = await deps.handle(message, clientOf(request));
   if (reply === null) {
     response.writeHead(202);
     response.end();

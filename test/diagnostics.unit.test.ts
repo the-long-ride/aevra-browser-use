@@ -8,6 +8,8 @@ import { main, parseArgs } from '../src/cli.js';
 import { runDirectTool, type ToolCaller } from '../src/cli-exec.js';
 import type { CliContext } from '../src/cli-commands.js';
 import {
+  attachDiagnostics,
+  clearSnapshotHistory,
   diffSnapshots,
   formatCompactTree,
   summarizeLogs,
@@ -286,4 +288,44 @@ test('main reports daemon unavailability cleanly for direct CLI commands', async
   });
   assert.equal(code, 1);
   assert.match(err.join('\n'), /BROWSER_DAEMON_UNAVAILABLE/);
+});
+
+test('snapshot baselines are kept per MCP client, not shared by all of them', async () => {
+  let snapNodes: SnapshotNodeLite[] = [{ ref: 'e1', role: 'button', name: 'Go' }];
+  const runtime = stubRuntime({
+    snapshot: async () => ({
+      tabId: 'tab-1',
+      url: 'https://example.com/a',
+      mode: 'a11y',
+      nodes: snapNodes,
+    }),
+  });
+  const snap = async (client?: string) =>
+    jsonOf(await callBrowserTool(runtime, 'browser_snapshot', {}, client));
+
+  assert.equal('delta' in (await snap('client-a')), false);
+  // Client B has never seen this page, so it must get a full snapshot.
+  assert.equal('delta' in (await snap('client-b')), false);
+
+  snapNodes = [{ ref: 'e1', role: 'button', name: 'Go', disabled: true }];
+  // Each client diffs against its own last snapshot.
+  assert.equal((await snap('client-a')).delta.changedCount, 1);
+  assert.equal((await snap('client-b')).delta.changedCount, 1);
+  assert.equal((await snap('client-a')).delta.unchanged, true);
+  // Calls without a client share one anonymous baseline, apart from named clients.
+  assert.equal('delta' in (await snap()), false);
+  assert.equal((await snap()).delta.unchanged, true);
+});
+
+test('clearSnapshotHistory drops every client baseline of a runtime', () => {
+  const runtime = {};
+  const op = { kind: 'browser.snapshot', mode: 'a11y', tabId: 't1' };
+  const value = { url: 'https://example.com/', nodes: [{ role: 'button', name: 'Go' }] };
+  for (const client of ['a', 'b']) {
+    assert.equal('delta' in (attachDiagnostics(runtime, op, value, client) as object), false);
+  }
+  clearSnapshotHistory(runtime);
+  for (const client of ['a', 'b']) {
+    assert.equal('delta' in (attachDiagnostics(runtime, op, value, client) as object), false);
+  }
 });

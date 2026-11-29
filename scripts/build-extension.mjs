@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { storeZip } from '../shared/aevra/scripts/lib/zip.mjs';
 
 // Builds the unmodified aevra extension with aevra's own packer, from the
-// pinned submodule, and copies the zip to build/aevra-browser-extension.zip.
+// pinned submodule, and copies the zip to build/<CHROME_EXTENSION_ZIP>. File and
+// folder names come from src/extension/release.ts, shared with the installer.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const aevra = join(root, 'vendor', 'aevra');
 const shared = join(root, 'shared', 'aevra');
@@ -74,29 +75,30 @@ const packed = spawnSync(
 );
 assert.equal(packed.status, 0, 'Shared extension packaging failed');
 
-const built = join(shared, 'apps', 'extension', 'build', 'aevra-extension.zip');
-assert.ok(existsSync(built), `the packer did not produce ${built}`);
-const outDir = join(root, 'build');
-mkdirSync(outDir, { recursive: true });
-const zip = join(outDir, 'aevra-browser-extension.zip');
-copyFileSync(built, zip);
-const digest = createHash('sha256').update(readFileSync(zip)).digest('hex');
-writeFileSync(`${zip}.sha256`, `${digest}  aevra-browser-extension.zip\n`);
-console.log(`[build-extension] ${zip}`);
-console.log(`[build-extension] sha256 ${digest}`);
-
-const firefoxMod = join(root, 'dist', 'src', 'extension', 'firefox.js');
-if (!existsSync(firefoxMod)) {
-  const built = spawnSync(process.execPath, [join(root, 'scripts/build.mjs')], {
-    cwd: root,
-    stdio: 'inherit',
-    windowsHide: true,
-  });
-  assert.equal(built.status, 0, 'Compiling src/extension/firefox.ts failed');
-}
+// Always compile src/ first: a stale dist/ would package yesterday's patch rules.
+const compiled = spawnSync(process.execPath, [join(root, 'scripts/build.mjs')], {
+  cwd: root,
+  stdio: 'inherit',
+  windowsHide: true,
+});
+assert.equal(compiled.status, 0, 'Compiling src/ failed');
 const { FIREFOX_EXTENSION_FOLDER, patchFirefoxRuntimeJs, toFirefoxManifest } = await import(
   new URL('../dist/src/extension/firefox.js', import.meta.url).href
 );
+const { CHROME_EXTENSION_FOLDER, CHROME_EXTENSION_ZIP, FIREFOX_EXTENSION_ZIP } = await import(
+  new URL('../dist/src/extension/release.js', import.meta.url).href
+);
+
+const built = join(shared, 'apps', 'extension', 'build', `${CHROME_EXTENSION_FOLDER}.zip`);
+assert.ok(existsSync(built), `the packer did not produce ${built}`);
+const outDir = join(root, 'build');
+mkdirSync(outDir, { recursive: true });
+const zip = join(outDir, CHROME_EXTENSION_ZIP);
+copyFileSync(built, zip);
+const digest = createHash('sha256').update(readFileSync(zip)).digest('hex');
+writeFileSync(`${zip}.sha256`, `${digest}  ${CHROME_EXTENSION_ZIP}\n`);
+console.log(`[build-extension] ${zip}`);
+console.log(`[build-extension] sha256 ${digest}`);
 
 function collectTree(dir, prefix = '') {
   const entries = [];
@@ -109,7 +111,7 @@ function collectTree(dir, prefix = '') {
   return entries;
 }
 
-const unpackedDir = join(shared, 'apps', 'extension', 'build', 'aevra-extension');
+const unpackedDir = join(shared, 'apps', 'extension', 'build', CHROME_EXTENSION_FOLDER);
 assert.ok(existsSync(unpackedDir), `the packer did not produce ${unpackedDir}`);
 const firefoxEntries = collectTree(unpackedDir).map((entry) => {
   if (entry.name === 'manifest.json') {
@@ -130,9 +132,9 @@ const firefoxEntries = collectTree(unpackedDir).map((entry) => {
   }
   return { name: `${FIREFOX_EXTENSION_FOLDER}/${entry.name}`, data: entry.data };
 });
-const firefoxZip = join(outDir, 'aevra-browser-extension-firefox.zip');
+const firefoxZip = join(outDir, FIREFOX_EXTENSION_ZIP);
 writeFileSync(firefoxZip, storeZip(firefoxEntries));
 const firefoxDigest = createHash('sha256').update(readFileSync(firefoxZip)).digest('hex');
-writeFileSync(`${firefoxZip}.sha256`, `${firefoxDigest}  aevra-browser-extension-firefox.zip\n`);
+writeFileSync(`${firefoxZip}.sha256`, `${firefoxDigest}  ${FIREFOX_EXTENSION_ZIP}\n`);
 console.log(`[build-extension] ${firefoxZip}`);
 console.log(`[build-extension] sha256 ${firefoxDigest}`);

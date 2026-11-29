@@ -5,6 +5,7 @@ import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { BrowserRuntime } from '../src/daemon/browser-runtime.js';
 import { PairingStore } from '../src/daemon/pairing-store.js';
+import { attachDiagnostics } from '../src/mcp/diagnostics.js';
 import { mintExtensionToken } from '../src/vendor.js';
 import { FakeCdp } from '../vendor/aevra/packages/browser/test/fake-cdp.js';
 import {
@@ -198,4 +199,73 @@ test('a port already in use maps to BROWSER_LISTENER_FAILED naming EADDRINUSE', 
   );
   assert.equal((await clash.status()).listener.state, 'failed');
   assert.equal((await clash.status()).listener.errorCode, 'EADDRINUSE');
+});
+
+const SNAPSHOT_OP = { kind: 'browser.snapshot', mode: 'a11y', tabId: 't1' };
+const SNAPSHOT = { url: 'https://example.com/', nodes: [{ role: 'button', name: 'Go' }] };
+
+/** True when a baseline for `client` was kept, i.e. the repeat snapshot carries a delta. */
+function hasBaseline(runtime: object, client: string): boolean {
+  return 'delta' in (attachDiagnostics(runtime, SNAPSHOT_OP, SNAPSHOT, client) as object);
+}
+
+test('revoking the pairing clears snapshot baselines', async (t) => {
+  const { store, runtime, pairAndConnect } = await setup(t);
+  await pairAndConnect();
+  await runtime.connect({ transport: 'extension' });
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+  assert.equal(hasBaseline(runtime, 'c1'), true);
+
+  store.revokeAll();
+  await runtime.onPairingsChanged();
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+});
+
+test('a dropped extension socket clears snapshot baselines once status notices', async (t) => {
+  const { runtime, pairAndConnect } = await setup(t);
+  const peer = await pairAndConnect();
+  await runtime.connect({ transport: 'extension' });
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+  assert.equal(hasBaseline(runtime, 'c1'), true);
+
+  peer.destroy();
+  await until(async () => !(await runtime.status()).connected);
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+});
+
+test('a page call that loses the connection clears snapshot baselines', async (t) => {
+  const { runtime, pairAndConnect } = await setup(t);
+  const peer = await pairAndConnect();
+  await runtime.connect({ transport: 'extension' });
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+  peer.destroy();
+  await assert.rejects(
+    async () => {
+      await until(async () => {
+        try {
+          await runtime.tabs({ action: 'list' });
+          return false;
+        } catch {
+          return true;
+        }
+      });
+      await runtime.tabs({ action: 'list' });
+    },
+    (error: { code?: string }) => error.code === 'BROWSER_NOT_CONNECTED',
+  );
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+});
+
+test('shutdown and disconnect clear snapshot baselines', async (t) => {
+  const { runtime } = await setup(t);
+  const cdp = await FakeCdp.start([{ id: 'p1', url: 'https://example.com/' }]);
+  t.after(() => cdp.stop());
+  await runtime.connect({ transport: 'cdp', cdpPort: cdp.port });
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+  assert.equal(hasBaseline(runtime, 'c1'), true);
+  await runtime.disconnect();
+  assert.equal(hasBaseline(runtime, 'c1'), false);
+  assert.equal(hasBaseline(runtime, 'c1'), true);
+  await runtime.shutdown();
+  assert.equal(hasBaseline(runtime, 'c1'), false);
 });

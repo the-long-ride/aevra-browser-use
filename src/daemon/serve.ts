@@ -211,15 +211,19 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
     const mcp = createMcpHttpServer({
       verifyClient: (token) => clients.verify(token),
       token: mcpToken,
-      handle: (message) => {
+      handle: (message, client) => {
         touch();
-        return handleJsonRpc(message, {
-          list: () => BROWSER_TOOLS,
-          call: (name, args) => {
-            touch();
-            return callBrowserTool(runtime, name, args);
+        return handleJsonRpc(
+          message,
+          {
+            list: () => BROWSER_TOOLS,
+            call: (name, args, session) => {
+              touch();
+              return callBrowserTool(runtime, name, args, session);
+            },
           },
-        });
+          client,
+        );
       },
       admin,
     });

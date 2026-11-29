@@ -246,3 +246,28 @@ test('admin routes are 404 when the server has no admin hooks', async (t) => {
     404,
   );
 });
+
+test('each bearer token reaches the handler as its own client id, never as the token', async (t) => {
+  const clients: string[] = [];
+  const server = createMcpHttpServer({
+    token: TOKEN,
+    verifyClient: (token) => token === 'client-token-2',
+    handle: async (_message, client) => {
+      clients.push(client);
+      return null;
+    },
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  for (const token of [TOKEN, 'client-token-2', TOKEN]) {
+    const headers = { authorization: `Bearer ${token}` };
+    assert.equal((await call(server, { headers, body: rpc('ping') })).status, 202);
+  }
+  assert.equal(clients.length, 3);
+  assert.equal(clients[0], clients[2]);
+  assert.notEqual(clients[0], clients[1]);
+  for (const id of clients) {
+    assert.match(id, /^[0-9a-f]{16}$/);
+    assert.equal(id.includes(TOKEN), false);
+  }
+});

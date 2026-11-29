@@ -11,6 +11,7 @@ import {
   type OriginPolicyConfig,
   type RegistryStatus,
 } from '../vendor.js';
+import { clearSnapshotHistory } from '../mcp/diagnostics.js';
 import type { PairingStore } from './pairing-store.js';
 
 export interface BrowserRuntimeDeps {
@@ -51,6 +52,8 @@ export class BrowserRuntime {
   private boundPort: number;
   private listener: BrowserListenerHealth;
   private readonly registry: BrowserSessionRegistry;
+  /** Transport of the attached session, as this runtime last saw it. */
+  private attached: ConnectOptions['transport'] | null = null;
 
   constructor(private readonly deps: BrowserRuntimeDeps) {
     this.boundPort = deps.wsPort;
@@ -62,6 +65,29 @@ export class BrowserRuntime {
       // can learn it must pair again instead of retrying a closed port.
       teardownExtension: () => this.restartServer(),
     });
+  }
+
+  /**
+   * Snapshot baselines belong to one browser connection. Whenever that
+   * connection ends or is replaced, the next snapshot must start fresh rather
+   * than diff against a page another session, profile or pairing saw.
+   */
+  private connectionChanged(): void {
+    this.attached = null;
+    clearSnapshotHistory(this);
+  }
+
+  /** Runs a page operation; a lost connection also drops its snapshot baselines. */
+  private async runPage<T>(operation: (driver: Driver) => Promise<T>): Promise<T> {
+    try {
+      return await this.registry.run(operation);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === 'BROWSER_NOT_CONNECTED' || code === 'BROWSER_UNAVAILABLE') {
+        this.connectionChanged();
+      }
+      throw error;
+    }
   }
 
   private health(
@@ -85,6 +111,11 @@ export class BrowserRuntime {
       secret: store.key(),
       pairings: () => store.pairings(),
       epoch: () => store.epoch(),
+    });
+    // A different extension socket was adopted or promoted: not the connection
+    // the baselines were taken on.
+    server.on((name) => {
+      if (name === 'peer' && this.attached === 'extension') this.connectionChanged();
     });
     try {
       const address = await server.start({ port: this.boundPort });
@@ -118,6 +149,7 @@ export class BrowserRuntime {
   }
 
   private async stopServer(): Promise<void> {
+    this.connectionChanged();
     const server = this.server;
     this.server = null;
     this.listener = this.health('stopped', this.boundPort, null);
@@ -159,16 +191,20 @@ export class BrowserRuntime {
   }
 
   async connect(options: ConnectOptions) {
+    this.connectionChanged();
     await this.registry.setEpoch(this.deps.store.epoch());
     const resolved: ConnectOptions =
       options.transport === 'cdp' && options.cdpPort === undefined && this.deps.cdpPort
         ? { ...options, cdpPort: this.deps.cdpPort }
         : options;
-    return this.registry.connect(resolved);
+    const info = await this.registry.connect(resolved);
+    this.attached = resolved.transport;
+    return info;
   }
 
-  disconnect(): Promise<void> {
-    return this.registry.disconnect();
+  async disconnect(): Promise<void> {
+    this.connectionChanged();
+    await this.registry.disconnect();
   }
 
   /** Re-checks the live socket against the store after any pairing change. */
@@ -178,14 +214,17 @@ export class BrowserRuntime {
     const stillAllowed = server?.activePairingStillAllowed(pairings) ?? true;
     server?.pruneStandby(pairings);
     if (!stillAllowed) {
-      await this.registry.disconnect();
+      await this.disconnect();
       server?.rejectPeer();
     }
     await this.registry.setEpoch(this.deps.store.epoch());
   }
 
   async status(): Promise<BrowserStatus> {
+    const wasAttached = this.attached !== null;
     const base = await this.registry.status();
+    // The registry drops a dead extension session itself while reporting status.
+    if (wasAttached && !base.connected) this.connectionChanged();
     return {
       ...base,
       listener: { ...this.listener },
@@ -195,30 +234,31 @@ export class BrowserRuntime {
   }
 
   tabs(...args: Arg<'tabs'>) {
-    return this.registry.run((driver) => driver.tabs(...args));
+    return this.runPage((driver) => driver.tabs(...args));
   }
 
   navigate(...args: Arg<'navigate'>) {
-    return this.registry.run((driver) => driver.navigate(...args));
+    return this.runPage((driver) => driver.navigate(...args));
   }
 
   snapshot(...args: Arg<'snapshot'>) {
-    return this.registry.run((driver) => driver.snapshot(...args));
+    return this.runPage((driver) => driver.snapshot(...args));
   }
 
   read(...args: Arg<'read'>) {
-    return this.registry.run((driver) => driver.read(...args));
+    return this.runPage((driver) => driver.read(...args));
   }
 
   act(...args: Arg<'act'>) {
-    return this.registry.run((driver) => driver.act(...args));
+    return this.runPage((driver) => driver.act(...args));
   }
 
   logs(...args: Arg<'logs'>) {
-    return this.registry.run((driver) => driver.logs(...args));
+    return this.runPage((driver) => driver.logs(...args));
   }
 
   async shutdown(): Promise<void> {
+    this.connectionChanged();
     await this.registry.disconnect();
     await this.stopServer();
   }

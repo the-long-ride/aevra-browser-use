@@ -5,7 +5,8 @@ export const PROTOCOL_VERSION = '2025-06-18';
 
 export interface ToolHost {
   list(): ToolDefinition[];
-  call(name: string, args: unknown): Promise<unknown>;
+  /** `client` identifies the calling MCP client, so per-client state stays apart. */
+  call(name: string, args: unknown, client?: string): Promise<unknown>;
 }
 
 type Id = string | number | null;
@@ -27,7 +28,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * no reply. Batches are not supported: the server never initiates messages, so
  * a client has no reason to batch.
  */
-export async function handleJsonRpc(message: unknown, tools: ToolHost): Promise<object | null> {
+export async function handleJsonRpc(
+  message: unknown,
+  tools: ToolHost,
+  client?: string,
+): Promise<object | null> {
   if (!isRecord(message) || typeof message.method !== 'string') {
     const id = isRecord(message) && 'id' in message ? (message.id as Id) : null;
     return failure(id ?? null, -32600, 'Invalid Request');
@@ -50,7 +55,7 @@ export async function handleJsonRpc(message: unknown, tools: ToolHost): Promise<
     case 'tools/call': {
       if (typeof params.name !== 'string') return failure(id, -32602, 'tools/call requires a name');
       try {
-        return success(id, await tools.call(params.name, params.arguments));
+        return success(id, await tools.call(params.name, params.arguments, client));
       } catch {
         return failure(id, -32603, 'Internal error');
       }

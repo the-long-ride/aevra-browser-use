@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Paths } from '../paths.js';
+import { callCodeMode, CODE_MODE_TOOL } from '../mcp/code-mode.js';
 import { callBrowserTool } from '../mcp/handlers.js';
 import { handleJsonRpc } from '../mcp/jsonrpc.js';
 import { BROWSER_TOOLS } from '../mcp/tools.js';
@@ -187,10 +188,16 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
       touch();
       return uiSessions.bootstrap();
     };
-    const actions = settingsActions(paths, admin, () => {
-      touch();
-      return runtime.status();
-    });
+    const actions = settingsActions(
+      paths,
+      admin,
+      () => {
+        touch();
+        return runtime.status();
+      },
+      undefined,
+      paths.codeMode ? runtime.codeModeTabs : undefined,
+    );
     const pairing = createPairingServer({
       handleUi: (req, res) => {
         touch();
@@ -208,6 +215,8 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
     const pairPort = await listen(pairing, paths.ports.pair, 'AEVRA_BROWSER_PAIR_PORT');
     localPorts.push(pairPort);
 
+    const codeMode = paths.codeMode === true;
+    const catalog = codeMode ? [...BROWSER_TOOLS, CODE_MODE_TOOL] : BROWSER_TOOLS;
     const mcp = createMcpHttpServer({
       verifyClient: (token) => clients.verify(token),
       token: mcpToken,
@@ -216,9 +225,11 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
         return handleJsonRpc(
           message,
           {
-            list: () => BROWSER_TOOLS,
-            call: (name, args, session) => {
+            list: () => catalog,
+            async call(name, args, session) {
               touch();
+              if (codeMode && name === CODE_MODE_TOOL.name)
+                return callCodeMode(args, runtime.codeModeTabs);
               return callBrowserTool(runtime, name, args, session);
             },
           },

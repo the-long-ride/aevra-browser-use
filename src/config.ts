@@ -16,6 +16,7 @@ export const DEFAULT_CONFIG = {
   cdpPort: 9222,
   extensionDir: '',
   idleTimeout: 30,
+  codeMode: false,
 };
 export type Config = typeof DEFAULT_CONFIG;
 export type ConfigKey = keyof Config;
@@ -27,6 +28,7 @@ const ENV_KEYS: Record<ConfigKey, string> = {
   cdpPort: 'AEVRA_BROWSER_CDP_PORT',
   extensionDir: 'AEVRA_BROWSER_EXTENSION_DIR',
   idleTimeout: 'AEVRA_BROWSER_IDLE_TIMEOUT',
+  codeMode: 'AEVRA_BROWSER_CODE_MODE',
 };
 
 export function configKey(key: string): ConfigKey {
@@ -42,6 +44,10 @@ function validate(input: Record<string, unknown>): Partial<Config> {
       if (typeof value !== 'string' || value.includes('\0') || (value && !path.isAbsolute(value)))
         throw new Error('CONFIG_INVALID: extensionDir must be an absolute path');
       result[key] = value;
+    } else if (key === 'codeMode') {
+      if (value === true || value === 'true' || value === '1') result[key] = true;
+      else if (value === false || value === 'false' || value === '0') result[key] = false;
+      else throw new Error('CONFIG_INVALID: codeMode must be true or false');
     } else if (key === 'idleTimeout') {
       const minutes = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
       if (
@@ -149,7 +155,10 @@ export function readConfigLenient(
       const kept = Object.fromEntries(
         Object.entries(saved).filter(
           ([key, value]) =>
-            key === 'extensionDir' || key === 'idleTimeout' || !overridden.has(value),
+            key === 'extensionDir' ||
+            key === 'idleTimeout' ||
+            key === 'codeMode' ||
+            !overridden.has(value),
         ),
       ) as Partial<Config>;
       const ignored = Object.keys(saved).filter((key) => !Object.hasOwn(kept, key));

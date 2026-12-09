@@ -62,6 +62,11 @@ export const HTML = String.raw`<!doctype html>
             </div>
             <div class="sub-head">Paired Profiles</div>
             <div id="profiles" class="profiles-list"></div>
+            <div id="code-mode-approvals" hidden>
+              <div class="sub-head">Code Mode Read Approvals</div>
+              <p class="muted">Allow connected local MCP clients to read visible text from selected Chromium documents for up to 15 minutes. Reloading or navigating requires approval again.</p>
+              <div id="code-mode-tabs" class="profiles-list"></div>
+            </div>
           </section>
 
           <section class="panel" aria-labelledby="agents-title">
@@ -84,8 +89,8 @@ export const HTML = String.raw`<!doctype html>
           <section class="panel full-width" aria-labelledby="config-title">
             <div class="panel-head">
               <div>
-                <h3 id="config-title">Daemon Listeners &amp; Paths</h3>
-                <p class="muted">Changes take effect on daemon restart. Saved connection stays open.</p>
+                <h3 id="config-title">Daemon Settings</h3>
+                <p class="muted">Changes take effect on daemon restart. Code Mode is off by default and only reads approved tab text.</p>
               </div>
               <button type="submit" form="config" class="primary">Save Configuration</button>
             </div>

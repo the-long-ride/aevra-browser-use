@@ -182,6 +182,7 @@ output#pair-code {
   padding: 1px 5px; border-radius: 2px; border: 1px solid var(--hairline);
 }
 .field input { width: 100%; background: var(--canvas); padding: 4px 7px; }
+.field input[type=checkbox] { width: auto; accent-color: var(--ink); }
 details.examples-details {
   margin-top: 10px; border: 1px solid var(--hairline); border-radius: var(--radius-sm);
   padding: 8px 12px; background: var(--surface-soft);

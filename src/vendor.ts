@@ -31,7 +31,11 @@ export {
 } from '../vendor/aevra/packages/security/src/extension-token.js';
 export { scanNavigateUrl } from '../vendor/aevra/packages/security/src/browser-url-policy.js';
 export { redactText } from '../vendor/aevra/packages/security/src/dlp.js';
-export { markUntrusted } from '../vendor/aevra/packages/security/src/untrusted.js';
+export {
+  markUntrusted,
+  stripAnsiSequences,
+  stripControlCharacters,
+} from '../vendor/aevra/packages/security/src/untrusted.js';
 export { AevraToolError } from '../vendor/aevra/packages/mcp-tools/src/errors.js';
 export { normalizeBrowserActions } from '../vendor/aevra/packages/mcp-tools/src/browser-action-input.js';
 export { parseBrowserScript } from '../vendor/aevra/packages/mcp-tools/src/browser-script.js';

@@ -13,8 +13,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { storeZip } from '../shared/aevra/scripts/lib/zip.mjs';
 
-// Builds the unmodified aevra extension with aevra's own packer, from the
-// pinned submodule, and copies the zip to build/<CHROME_EXTENSION_ZIP>. File and
+// Builds the verified shared aevra extension snapshot (with the standalone Code Mode adapter)
+// using aevra’s packer and copies the zip to build/<CHROME_EXTENSION_ZIP>. File and
 // folder names come from src/extension/release.ts, shared with the installer.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const aevra = join(root, 'vendor', 'aevra');

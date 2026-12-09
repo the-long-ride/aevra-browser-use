@@ -12,6 +12,7 @@ import {
   type RegistryStatus,
 } from '../vendor.js';
 import { clearSnapshotHistory } from '../mcp/diagnostics.js';
+import { CodeModeTabs } from './code-mode-tabs.js';
 import type { PairingStore } from './pairing-store.js';
 
 export interface BrowserRuntimeDeps {
@@ -52,6 +53,18 @@ export class BrowserRuntime {
   private boundPort: number;
   private listener: BrowserListenerHealth;
   private readonly registry: BrowserSessionRegistry;
+  private extensionPeerId: string | null = null;
+  private attachmentGeneration = 0;
+  readonly codeModeTabs = new CodeModeTabs(
+    () => {
+      const server = this.server;
+      const peerId = this.extensionPeerId;
+      return server && peerId && this.attached === 'extension' && server.peer() === peerId
+        ? { server, peerId, generation: this.attachmentGeneration }
+        : null;
+    },
+    () => this.originPolicy(),
+  );
   /** Transport of the attached session, as this runtime last saw it. */
   private attached: ConnectOptions['transport'] | null = null;
 
@@ -74,6 +87,9 @@ export class BrowserRuntime {
    */
   private connectionChanged(): void {
     this.attached = null;
+    this.extensionPeerId = null;
+    this.attachmentGeneration++;
+    this.codeModeTabs.clear();
     clearSnapshotHistory(this);
   }
 
@@ -199,6 +215,8 @@ export class BrowserRuntime {
         : options;
     const info = await this.registry.connect(resolved);
     this.attached = resolved.transport;
+    if (resolved.transport === 'extension' && info.sessionId === this.server?.peer())
+      this.extensionPeerId = info.sessionId;
     return info;
   }
 

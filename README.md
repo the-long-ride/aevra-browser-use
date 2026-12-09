@@ -285,3 +285,40 @@ file the package needs is not shipped. Bumping the submodule is its own commit.
 ## License
 
 [MIT](LICENSE).
+
+## Optional local Code Mode
+
+Code Mode is off by default. Open `aevra-browser ui`, enable **Code Mode
+(approved tab reads)** under **Daemon Settings**, and save. Restart the daemon
+and reconnect the MCP client. The CLI equivalent is
+`aevra-browser config set codeMode true` (or `false`); an explicit
+`AEVRA_BROWSER_CODE_MODE=true` or `false` overrides the saved value.
+
+To let the agent summarize two pages, attach the current packaged **Chromium**
+extension, open the pages yourself, and refresh the local settings page. Under
+**Code Mode Read Approvals**, click **Allow text reads** next to each page and
+use the shown tab IDs. Approvals apply to authenticated local MCP clients using
+that browser attachment, last at most 15 minutes, and can be revoked in
+settings. A reload, navigation, or reconnect requires fresh approval. Live
+reads fail closed with CDP, Firefox without document targeting, or an older
+extension; the existing direct tools are unchanged.
+
+Send the following as the `script` argument to the optional `code_mode` MCP
+tool, then ask the client to summarize the returned text:
+
+```text
+const first = await tools.read_tab({ "tabId": "123" });
+const second = await tools.read_tab({ "tabId": "456" });
+return [first, second];
+```
+
+This is a constrained syntax, not a JavaScript runtime. A batch accepts up to
+eight statements that call tools, of which at most three may read a tab. It has
+a 4,096-character input limit, a five-second batch limit, and returns at most
+2,000 characters of visible text per tab. Only ordinary HTTPS documents are
+eligible; sensitive origins, password pages, and unapproved documents are
+denied. Results are marked as untrusted page content, with recognized
+secret patterns redacted. The tool does not return a tab URL, page markup,
+form values, screenshots, or console/network logs. It cannot discover tabs,
+navigate, or click. A batch cannot approve a tab or return partial results.
+`tools.server_info({})` and `tools.capabilities({})` remain available as metadata.

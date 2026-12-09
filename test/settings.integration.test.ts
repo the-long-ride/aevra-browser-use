@@ -45,6 +45,10 @@ test('configuration CLI and authenticated UI use the same persisted validation',
     assert.equal(((await actions.snapshot()) as any).config.effective.pairPort, 47841);
     assert.deepEqual(await actions.mutate({ action: 'pair' }), admin.createPairingCode());
     assert.equal(((await actions.mutate({ action: 'unpair', id: 'p' })) as any).removed, 1);
+    await actions.mutate({ action: 'config', settings: { codeMode: true } });
+    assert.equal(resolvePaths({ AEVRA_BROWSER_HOME: paths.stateDir }).codeMode, true);
+    assert.equal(await main(['config', 'set', 'codeMode', 'false'], ctx), 0);
+    assert.equal(resolvePaths({ AEVRA_BROWSER_HOME: paths.stateDir }).codeMode, false);
     await actions.mutate({ action: 'config', settings: { cdpPort: 9333 } });
     assert.equal(((await actions.snapshot()) as any).config.effective.cdpPort, 9333);
     await assert.rejects(actions.mutate({ action: 'config', settings: { cdpPort: -1 } }), /port/);

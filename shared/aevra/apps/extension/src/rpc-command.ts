@@ -1,3 +1,4 @@
+import { readCodeModeDocument } from './code-mode-read.js';
 import { MAX_FRAME_BYTES } from '../../../packages/browser/src/frame-limits.js';
 import {
   handleExtensionCommand,
@@ -38,20 +39,24 @@ export async function receiveCommand(message: any, context: CommandContext): Pro
       stage: 'reply_send_attempt',
       elapsedMs: Math.max(0, Math.round(performance.now() - started)),
     });
+  const isCancelled = () =>
+    context.cancelled.has(id) ||
+    context.currentSocket() !== commandSocket ||
+    commandSocket?.readyState !== WebSocket.OPEN;
   try {
-    const payload = await handleExtensionCommand(
-      context.registry,
-      context.bridge,
-      {
-        op: message.op,
-        params: message.params ?? {},
-      },
-      sendProgress,
-      () =>
-        context.cancelled.has(id) ||
-        context.currentSocket() !== commandSocket ||
-        commandSocket?.readyState !== WebSocket.OPEN,
-    );
+    const payload =
+      message.op === 'code_mode_document' || message.op === 'code_mode_read'
+        ? await readCodeModeDocument(message.op, message.params ?? {}, isCancelled)
+        : await handleExtensionCommand(
+            context.registry,
+            context.bridge,
+            {
+              op: message.op,
+              params: message.params ?? {},
+            },
+            sendProgress,
+            isCancelled,
+          );
     if (vision) beforeReply();
     reply(id, { id, type: 'result', payload }, commandSocket);
   } catch (error) {

@@ -78,3 +78,19 @@ Aevra Browser exposes ten browser control tools compliant with the Model Context
 
 <!-- BEGIN MANUAL NOTES -->
 <!-- END MANUAL NOTES -->
+
+
+## Optional local Code Mode
+
+When explicitly enabled in daemon settings, the authenticated MCP catalog also
+offers `code_mode`. The local CSRF-protected settings UI can approve up to
+eight specific already-open Chromium HTTPS documents for up to 15 minutes.
+Approval is bound to the active paired-browser attachment, tab, URL, and
+Chromium document identity. The extension must confirm the source in the
+top-level isolated world. No direct or legacy read is used as a fallback.
+
+Each batch may perform at most three `read_tab` calls within five seconds and
+return up to 2,000 visible-text characters per read, with shared DLP and an
+untrusted-content marker. The script grammar has no general evaluation,
+discovery, input, mutation, credential, or network capabilities. The normal
+browser tools and their catalog remain unchanged when Code Mode is off.

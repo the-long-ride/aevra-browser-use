@@ -1,3 +1,4 @@
+import { codeModeTabId, type CodeModeTabs } from '../daemon/code-mode-tabs.js';
 import { readConfigLenient, updateConfig } from '../config.js';
 import type { Paths } from '../paths.js';
 import type { AdminHooks } from '../daemon/mcp-http.js';
@@ -12,6 +13,7 @@ export function settingsActions(
   admin: AdminHooks,
   status: () => unknown,
   home?: string,
+  codeModeTabs?: CodeModeTabs,
 ): SettingsActions {
   return {
     async snapshot() {
@@ -20,7 +22,8 @@ export function settingsActions(
       const restartRequired =
         config.effective.pairPort !== paths.ports.pair ||
         config.effective.mcpPort !== paths.ports.mcp ||
-        config.effective.wsPort !== paths.ports.ws;
+        config.effective.wsPort !== paths.ports.ws ||
+        config.effective.codeMode !== Boolean(paths.codeMode);
       const agents = await manageBrowserAgent(
         { operation: 'status', target: 'all', transport: 'stdio', dryRun: false },
         paths,
@@ -31,6 +34,7 @@ export function settingsActions(
         config: { ...config, restartRequired, ...(problem ? { problem } : {}) },
         ports: paths.ports,
         status: await status(),
+        codeMode: codeModeTabs ? { approvedTabs: codeModeTabs.list() } : null,
         pairings: admin.listPairings(),
         agents: agents.registrations,
       };
@@ -43,6 +47,7 @@ export function settingsActions(
         operation?: string;
         target?: string;
         transport?: string;
+        url?: string;
       } | null;
       if (value?.action === 'agent') {
         const args = [String(value.operation), String(value.target)];
@@ -51,6 +56,30 @@ export function settingsActions(
           return await manageBrowserAgent(parseAgentCommand(args), paths, home);
         } catch (error) {
           throw new HttpError(400, 'AGENT_ACTION_FAILED', (error as Error).message);
+        }
+      }
+      if (value?.action === 'code-mode-approve' || value?.action === 'code-mode-revoke') {
+        if (!codeModeTabs || !codeModeTabId(value.id))
+          throw new HttpError(
+            400,
+            'CODE_MODE_TAB_INVALID',
+            'Code Mode is off or the tab is invalid',
+          );
+        if (value.action === 'code-mode-revoke') {
+          codeModeTabs.revoke(value.id);
+          return { ok: true };
+        }
+        if (typeof value.url !== 'string')
+          throw new HttpError(
+            400,
+            'CODE_MODE_TAB_INVALID',
+            'Refresh the tab list before approving',
+          );
+        try {
+          await codeModeTabs.approve(value.id, value.url);
+          return { ok: true };
+        } catch (error) {
+          throw new HttpError(400, 'CODE_MODE_TAB_INVALID', (error as Error).message);
         }
       }
       if (value?.action === 'pair') return admin.createPairingCode();

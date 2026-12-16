@@ -288,37 +288,84 @@ file the package needs is not shipped. Bumping the submodule is its own commit.
 
 ## Optional local Code Mode
 
-Code Mode is off by default. Open `aevra-browser ui`, enable **Code Mode
-(approved tab reads)** under **Daemon Settings**, and save. Restart the daemon
-and reconnect the MCP client. The CLI equivalent is
-`aevra-browser config set codeMode true` (or `false`); an explicit
-`AEVRA_BROWSER_CODE_MODE=true` or `false` overrides the saved value.
+Code Mode runs a JavaScript **async function body** in an isolated, one-shot local
+runner, not in the daemon or the page. It is off by default. The ten direct
+`browser_*` tools do not change.
 
-To let the agent summarize two pages, attach the current packaged **Chromium**
-extension, open the pages yourself, and refresh the local settings page. Under
-**Code Mode Read Approvals**, click **Allow text reads** next to each page and
-use the shown tab IDs. Approvals apply to authenticated local MCP clients using
-that browser attachment, last at most 15 minutes, and can be revoked in
-settings. A reload, navigation, or reconnect requires fresh approval. Live
-reads fail closed with CDP, Firefox without document targeting, or an older
-extension; the existing direct tools are unchanged.
+### Install the optional runtime
 
-Send the following as the `script` argument to the optional `code_mode` MCP
-tool, then ask the client to summarize the returned text:
+Validated releases bundle the protocol-v1 `aevra-code-mode` helper for
+Linux x64 (Ubuntu 24.04 runner), macOS arm64 (macOS 15 runner) and Windows x64
+(Windows Server 2025 runner). A compatible host is required; the Linux helper
+uses glibc. Releases build each helper from the same reviewed Core commit in [the release pin](scripts/code-mode-core-pin.json)
+and require the real installed package to pass on each platform. A manual
+release must run from the same existing version tag, not a branch. Do not move
+release tags; the publishing job rechecks the remote tag against the tested
+revision before publishing. A source-only
+checkout or an ordinary npm pack without a staged helper does **not** include
+this native runtime. Other platforms retain the ten direct tools. When it is
+missing or invalid the daemon does not advertise the two Code Mode tools.
+There is no PATH lookup, automatic download, environment override for the
+executable, or fallback to host JavaScript.
 
-```text
-const first = await tools.read_tab({ "tabId": "123" });
-const second = await tools.read_tab({ "tabId": "456" });
-return [first, second];
+For a local package build, obtain the runner for the current OS/architecture
+from a trusted Aevra build, verify the build's provenance and SHA-256
+independently. To build it from source, use the pinned revision of the
+[Core runtime](https://github.com/the-long-ride/aevra), install its
+documented Rust/WASI toolchain and run `npm run build:code-mode` there.
+Then in a clean browser checkout:
+
+```sh
+npm ci
+npm run code-mode:stage -- /absolute/path/to/aevra-code-mode <trusted-lowercase-sha256>
+npm run build
+npm run test:package -- --require-code-mode
+npm test -- code-mode
 ```
 
-This is a constrained syntax, not a JavaScript runtime. A batch accepts up to
-eight statements that call tools, of which at most three may read a tab. It has
-a 4,096-character input limit, a five-second batch limit, and returns at most
-2,000 characters of visible text per tab. Only ordinary HTTPS documents are
-eligible; sensitive origins, password pages, and unapproved documents are
-denied. Results are marked as untrusted page content, with recognized
-secret patterns redacted. The tool does not return a tab URL, page markup,
-form values, screenshots, or console/network logs. It cannot discover tabs,
-navigate, or click. A batch cannot approve a tab or return partial results.
-`tools.server_info({})` and `tools.capabilities({})` remain available as metadata.
+On Windows supply the absolute path to `aevra-code-mode.exe`. Staging only
+copies verified bytes into a fresh `code-mode-bin/<platform>-<arch>/` directory.
+The packaged smoke test executes the real runner when staged. Trust the
+package and build source, not an untrusted binary with its own checksum.
+No Aevra core daemon or cloud account is required.
+
+### Approve and use
+
+1. In `aevra-browser ui`, enable **Code Mode (approved tab reads)** under
+   **Daemon Settings**, save, restart the daemon and reconnect. CLI:
+   `aevra-browser config set codeMode true`. Explicit
+   `AEVRA_BROWSER_CODE_MODE=true` or `false` overrides the setting.
+2. From the MCP client that will use the grant, call `browser_connect` with
+   the current paired Chromium extension. Open the desired pages yourself.
+   Refresh **Code Mode Read Approvals**. Check the attaching credential's
+   fingerprint, select **Allow text reads** and confirm the current page
+   within one minute. A pending confirmation grants no text access. Starting
+   reapproval invalidates the previous grant, even if you cancel.
+3. Call `code_mode_search` with `{"query":"tab"}` for the typed reader or
+   `{"query":""}` for all available methods. This never lists actual tabs.
+   Send the following as `code` to `code_mode`, substituting approved IDs:
+
+```js
+const first = await tools.read_tab({ tabId: '123' });
+if (!first.text.includes('Release notes')) return 0;
+const second = await tools.read_tab({ tabId: '456' });
+return second.text.split(' ').filter((word) => word === 'fix').length;
+```
+
+Only the computed JSON result returns, marked untrusted when a page was read.
+Choose a projection rather than returning page text. The legacy `script` input
+still requires its original fixed assignment-and-return syntax and response
+shape, but uses the **same sandbox** after preflight. Never send both fields.
+
+Approvals are tied to the connecting MCP credential, paired attachment, tab,
+URL and current document. They last at most 15 minutes. Revocation, navigation,
+reload or reconnect invalidates the grant. Password pages, sensitive origins,
+CDP, Firefox without document targeting and old extensions fail closed. The
+only capabilities are `tools.server_info({})`, `tools.capabilities({})` and
+`tools.read_tab({ tabId })` for approved ordinary HTTPS pages. No browsing
+actions, shell, network, approvals, or access to files, forms, markup or logs.
+
+Budget per run: 4,096 UTF-8 source bytes, five seconds, eight broker calls,
+three reads, 2,000 visible characters per read, and 8 KiB of JSON output.
+Recognized secrets are redacted before page text reaches the runner. A denied
+read invalidates the whole result, even if the code handles the failure.

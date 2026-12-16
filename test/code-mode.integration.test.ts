@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { updateConfig } from '../src/config.js';
 import { serve } from '../src/daemon/serve.js';
+import { transportOptions } from './helpers/code-mode-executor.js';
 import { resolvePaths } from '../src/paths.js';
 
 interface ToolListReply {
@@ -24,10 +25,13 @@ test('local Code Mode is opt-in, requires bearer auth, and only returns syntheti
   try {
     for (const enabled of [false, true, false]) {
       if (enabled || baseline.length) updateConfig(stateDir, { codeMode: enabled }, env);
-      const daemon = await serve({
-        ...resolvePaths(env),
-        ports: { pair: 0, mcp: 0, ws: 0, cdp: 0 },
-      });
+      const daemon = await serve(
+        {
+          ...resolvePaths(env),
+          ports: { pair: 0, mcp: 0, ws: 0, cdp: 0 },
+        },
+        transportOptions(),
+      );
       assert.equal(daemon.status, 'started');
       if (daemon.status !== 'started') throw new Error('Test daemon did not start');
       try {
@@ -53,13 +57,23 @@ test('local Code Mode is opt-in, requires bearer auth, and only returns syntheti
           assert.ok(baseline.includes('browser_status'));
           assert.ok(!baseline.includes('code_mode'));
         }
-        assert.deepEqual(toolNames, enabled ? [...baseline, 'code_mode'] : baseline);
+        assert.deepEqual(
+          toolNames,
+          enabled ? [...baseline, 'code_mode_search', 'code_mode'] : baseline,
+        );
 
         const good = await invoke(goodScript);
         if (!enabled) {
           assert.equal(good.result.isError, true);
           continue;
         }
+        const search = await rpc('tools/call', {
+          name: 'code_mode_search',
+          arguments: { query: 'tab' },
+        });
+        const found = (await search.json()) as CodeModeReply;
+        assert.match(found.result.content[0].text, /read_tab/);
+        assert.doesNotMatch(found.result.content[0].text, /browser_navigate|https:|browser_tabs/);
         assert.equal(good.result.isError, undefined);
         const [info, caps] = JSON.parse(good.result.content[0].text);
         assert.deepEqual(Object.keys(info), ['service', 'version']);

@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { verifyPlatformSet } from './lib/code-mode-release.mjs';
 
 // Packs the package, installs it (cache preferred) into a temp dir and checks that every
 // relative import under the installed dist resolves, so a vendor file missing
@@ -103,6 +112,35 @@ try {
       existsSync(join(installRoot, 'node_modules', name, 'package.json')),
       name + ' was not installed with the package',
     );
+  const { installedExecutor } = await import(
+    pathToFileURL(join(packageRoot, 'dist/src/mcp/code-mode-package.js')).href
+  );
+  const exec = installedExecutor();
+  const staged = existsSync(
+    join(repositoryRoot, 'code-mode-bin', process.platform + '-' + process.arch),
+  );
+  if (process.argv.includes('--require-code-mode'))
+    assert.equal(
+      staged,
+      true,
+      'Stage the verified platform runner before testing the Code Mode package',
+    );
+  assert.equal(!!exec, staged, 'Installed Code Mode must match the staged platform runner');
+  if (staged) {
+    const result = await exec({
+      code: 'const x = await tools.server_info({}); return x.ready ? 42 : 0;',
+      methods: ['server_info'],
+      call: async () => ({ ready: true }),
+    });
+    assert.equal(result, 42, 'Packaged Code Mode runtime failed a real branch');
+  }
+  if (process.argv.includes('--all-code-mode-runners')) {
+    assert.deepEqual(
+      verifyPlatformSet(join(packageRoot, 'code-mode-bin')),
+      verifyPlatformSet(join(repositoryRoot, 'code-mode-bin')),
+      'Packed package must retain the three validated runtime files',
+    );
+  }
   const cli = join(packageRoot, installedManifest.bin['aevra-browser']);
   const version = spawnSync(process.execPath, [cli, '--version'], {
     cwd: installRoot,
@@ -125,6 +163,16 @@ try {
   });
   assert.equal(status.status, 0, status.stderr);
   assert.deepEqual(JSON.parse(status.stdout), { running: false });
+
+  if (process.argv.includes('--release-tarball')) {
+    assert.ok(
+      process.argv.includes('--all-code-mode-runners'),
+      'Required multi-platform validation',
+    );
+    const directory = join(repositoryRoot, 'build', 'npm-release');
+    mkdirSync(directory);
+    copyFileSync(join(tempRoot, packed.filename), join(directory, packed.filename));
+  }
 
   console.log(
     `OK: packed aevra-browser ${installedManifest.version}: no missing imports; CLI starts.`,

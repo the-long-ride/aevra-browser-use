@@ -3,7 +3,8 @@ import { mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Paths } from '../paths.js';
-import { callCodeMode, CODE_MODE_TOOL } from '../mcp/code-mode.js';
+import { createCodeMode } from '../mcp/code-mode.js';
+import type { Executor } from '../mcp/code-mode-package.js';
 import { callBrowserTool } from '../mcp/handlers.js';
 import { handleJsonRpc } from '../mcp/jsonrpc.js';
 import { BROWSER_TOOLS } from '../mcp/tools.js';
@@ -33,6 +34,8 @@ export type ServeResult =
     };
 
 export interface ServeOptions {
+  /** Trusted in-process test seam. Never populated by CLI settings, requests or environment. */
+  codeModeExecutor?: Executor;
   /** Stop on SIGINT / SIGTERM. The CLI turns this on; tests leave it off. */
   handleSignals?: boolean;
   /** Explicit idle timeout in milliseconds; overrides paths.idleTimeout when provided. */
@@ -188,6 +191,7 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
       touch();
       return uiSessions.bootstrap();
     };
+    const local = createCodeMode(paths, runtime.codeModeTabs, options.codeModeExecutor);
     const actions = settingsActions(
       paths,
       admin,
@@ -196,7 +200,7 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
         return runtime.status();
       },
       undefined,
-      paths.codeMode ? runtime.codeModeTabs : undefined,
+      local.available() ? runtime.codeModeTabs : undefined,
     );
     const pairing = createPairingServer({
       handleUi: (req, res) => {
@@ -215,21 +219,26 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
     const pairPort = await listen(pairing, paths.ports.pair, 'AEVRA_BROWSER_PAIR_PORT');
     localPorts.push(pairPort);
 
-    const codeMode = paths.codeMode === true;
-    const catalog = codeMode ? [...BROWSER_TOOLS, CODE_MODE_TOOL] : BROWSER_TOOLS;
     const mcp = createMcpHttpServer({
       verifyClient: (token) => clients.verify(token),
       token: mcpToken,
-      handle: (message, client) => {
+      handle: (message, client, stillAuthorized, signal, onDisclosure) => {
         touch();
         return handleJsonRpc(
           message,
           {
-            list: () => catalog,
+            list: () => [...BROWSER_TOOLS, ...local.list()],
             async call(name, args, session) {
               touch();
-              if (codeMode && name === CODE_MODE_TOOL.name)
-                return callCodeMode(args, runtime.codeModeTabs);
+              if (name === 'code_mode' || name === 'code_mode_search')
+                return local.invoke(
+                  name,
+                  args,
+                  client,
+                  () => !stopping && stillAuthorized(),
+                  signal,
+                  onDisclosure,
+                );
               return callBrowserTool(runtime, name, args, session);
             },
           },

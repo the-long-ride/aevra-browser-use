@@ -34,6 +34,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "code-mode:stage": "node scripts/stage-code-mode-runner.mjs",
     "test": "node scripts/test.mjs",
     "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.typecheck.json",
     "lint": "node scripts/loc-lint.mjs && npm run lint:unused",
@@ -55,6 +56,7 @@
     "aevra-browser": "dist/src/cli.js"
   },
   "files": [
+    "code-mode-bin",
     "dist/src",
     "dist/vendor",
     "dist/shared/aevra/packages/agent-integration/src",

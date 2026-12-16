@@ -64,7 +64,7 @@ export const HTML = String.raw`<!doctype html>
             <div id="profiles" class="profiles-list"></div>
             <div id="code-mode-approvals" hidden>
               <div class="sub-head">Code Mode Read Approvals</div>
-              <p class="muted">Allow connected local MCP clients to read visible text from selected Chromium documents for up to 15 minutes. Reloading or navigating requires approval again.</p>
+              <p class="muted">Allow the attaching MCP client to read visible text from selected Chromium documents for up to 15 minutes. Reloading or navigating requires approval again.</p>
               <div id="code-mode-tabs" class="profiles-list"></div>
             </div>
           </section>
@@ -90,7 +90,7 @@ export const HTML = String.raw`<!doctype html>
             <div class="panel-head">
               <div>
                 <h3 id="config-title">Daemon Settings</h3>
-                <p class="muted">Changes take effect on daemon restart. Code Mode is off by default and only reads approved tab text.</p>
+                <p class="muted">Restart the daemon to enable local Code Mode. It requires a verified runner and only reads approved tab text.</p>
               </div>
               <button type="submit" form="config" class="primary">Save Configuration</button>
             </div>

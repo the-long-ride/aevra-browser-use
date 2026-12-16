@@ -54,13 +54,18 @@ export class BrowserRuntime {
   private listener: BrowserListenerHealth;
   private readonly registry: BrowserSessionRegistry;
   private extensionPeerId: string | null = null;
+  private attachmentClient?: string;
   private attachmentGeneration = 0;
   readonly codeModeTabs = new CodeModeTabs(
     () => {
       const server = this.server;
       const peerId = this.extensionPeerId;
-      return server && peerId && this.attached === 'extension' && server.peer() === peerId
-        ? { server, peerId, generation: this.attachmentGeneration }
+      return server &&
+        peerId &&
+        this.attachmentClient &&
+        this.attached === 'extension' &&
+        server.peer() === peerId
+        ? { server, peerId, client: this.attachmentClient, generation: this.attachmentGeneration }
         : null;
     },
     () => this.originPolicy(),
@@ -88,6 +93,7 @@ export class BrowserRuntime {
   private connectionChanged(): void {
     this.attached = null;
     this.extensionPeerId = null;
+    this.attachmentClient = undefined;
     this.attachmentGeneration++;
     this.codeModeTabs.clear();
     clearSnapshotHistory(this);
@@ -206,14 +212,17 @@ export class BrowserRuntime {
     return { aevraPorts: [...DEFAULT_ORIGIN_POLICY.aevraPorts, ...own] };
   }
 
-  async connect(options: ConnectOptions) {
+  async connect(options: ConnectOptions, client?: string) {
     this.connectionChanged();
+    const generation = this.attachmentGeneration;
     await this.registry.setEpoch(this.deps.store.epoch());
     const resolved: ConnectOptions =
       options.transport === 'cdp' && options.cdpPort === undefined && this.deps.cdpPort
         ? { ...options, cdpPort: this.deps.cdpPort }
         : options;
     const info = await this.registry.connect(resolved);
+    if (generation !== this.attachmentGeneration) return info;
+    this.attachmentClient = client;
     this.attached = resolved.transport;
     if (resolved.transport === 'extension' && info.sessionId === this.server?.peer())
       this.extensionPeerId = info.sessionId;

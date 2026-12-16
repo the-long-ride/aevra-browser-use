@@ -29,12 +29,20 @@ export function settingsActions(
         paths,
         home,
       );
+      const recipient = codeModeTabs?.recipient();
+      const currentStatus = await status();
       return {
         version: VERSION,
         config: { ...config, restartRequired, ...(problem ? { problem } : {}) },
         ports: paths.ports,
-        status: await status(),
-        codeMode: codeModeTabs ? { approvedTabs: codeModeTabs.list() } : null,
+        status: currentStatus,
+        codeMode:
+          !problem && config.effective.codeMode && codeModeTabs
+            ? {
+                approvedTabs: codeModeTabs.list(),
+                recipient: recipient?.id === codeModeTabs.recipient()?.id ? recipient : null,
+              }
+            : null,
         pairings: admin.listPairings(),
         agents: agents.registrations,
       };
@@ -44,6 +52,8 @@ export function settingsActions(
         action?: string;
         settings?: Record<string, unknown>;
         id?: string;
+        recipient?: string;
+        challenge?: string;
         operation?: string;
         target?: string;
         transport?: string;
@@ -58,8 +68,18 @@ export function settingsActions(
           throw new HttpError(400, 'AGENT_ACTION_FAILED', (error as Error).message);
         }
       }
-      if (value?.action === 'code-mode-approve' || value?.action === 'code-mode-revoke') {
-        if (!codeModeTabs || !codeModeTabId(value.id))
+      if (
+        value?.action === 'code-mode-prepare' ||
+        value?.action === 'code-mode-approve' ||
+        value?.action === 'code-mode-revoke'
+      ) {
+        const live = readConfigLenient(paths.stateDir);
+        if (
+          !codeModeTabs ||
+          !codeModeTabId(value.id) ||
+          live.problem ||
+          !live.config.effective.codeMode
+        )
           throw new HttpError(
             400,
             'CODE_MODE_TAB_INVALID',
@@ -69,14 +89,18 @@ export function settingsActions(
           codeModeTabs.revoke(value.id);
           return { ok: true };
         }
-        if (typeof value.url !== 'string')
+        if (typeof value.url !== 'string' || typeof value.recipient !== 'string')
           throw new HttpError(
             400,
             'CODE_MODE_TAB_INVALID',
             'Refresh the tab list before approving',
           );
         try {
-          await codeModeTabs.approve(value.id, value.url);
+          if (value.action === 'code-mode-prepare')
+            return { challenge: await codeModeTabs.prepare(value.id, value.url, value.recipient) };
+          if (typeof value.challenge !== 'string')
+            throw new Error('Confirm the current document first.');
+          await codeModeTabs.approve(value.id, value.url, value.recipient, value.challenge);
           return { ok: true };
         } catch (error) {
           throw new HttpError(400, 'CODE_MODE_TAB_INVALID', (error as Error).message);
@@ -86,7 +110,9 @@ export function settingsActions(
       if (value?.action === 'unpair' && typeof value.id === 'string') return admin.revoke(value.id);
       if (value?.action === 'config' && value.settings && typeof value.settings === 'object') {
         try {
-          return updateConfig(paths.stateDir, value.settings);
+          const updated = updateConfig(paths.stateDir, value.settings);
+          if (!updated.effective.codeMode) codeModeTabs?.clear();
+          return updated;
         } catch (error) {
           throw new HttpError(400, 'CONFIG_INVALID', (error as Error).message);
         }

@@ -45,7 +45,9 @@ export async function receiveCommand(message: any, context: CommandContext): Pro
     commandSocket?.readyState !== WebSocket.OPEN;
   try {
     const payload =
-      message.op === 'code_mode_document' || message.op === 'code_mode_read'
+      message.op === 'code_mode_document' ||
+      message.op === 'code_mode_read' ||
+      message.op === 'code_mode_verify'
         ? await readCodeModeDocument(message.op, message.params ?? {}, isCancelled)
         : await handleExtensionCommand(
             context.registry,

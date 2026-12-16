@@ -1,6 +1,6 @@
 // Standalone Aevra Browser's optional, document-bound Code Mode. The caller
 // supplies no JavaScript, selectors, markup, or destination.
-type Command = 'code_mode_document' | 'code_mode_read';
+type Command = 'code_mode_document' | 'code_mode_read' | 'code_mode_verify';
 const pinned = new Map<number, { documentId: string; url: string; expiresAt: number }>();
 let listening = false;
 
@@ -110,7 +110,7 @@ export async function readCodeModeDocument(
     Number(tabId) > 2147483647 ||
     typeof url !== 'string' ||
     !url.startsWith('https://') ||
-    (op === 'code_mode_read' &&
+    (op !== 'code_mode_document' &&
       (typeof documentId !== 'string' || !/^[a-zA-Z0-9-]{1,128}$/.test(documentId)))
   )
     throw unavailable();
@@ -156,6 +156,24 @@ export async function readCodeModeDocument(
       url !== entry.url
     )
       throw unavailable();
+    if (op === 'code_mode_verify') {
+      const [frame] = await chrome.scripting.executeScript({
+        target: { tabId: id, documentIds: [entry.documentId] },
+        world: 'ISOLATED',
+        func: documentMatches,
+        args: [url],
+      });
+      await check();
+      if (
+        pinned.get(id) !== entry ||
+        entry.expiresAt <= performance.now() ||
+        frame?.frameId !== 0 ||
+        frame?.documentId !== entry.documentId ||
+        frame.result !== true
+      )
+        throw unavailable();
+      return { documentId: entry.documentId };
+    }
     const [frame] = await chrome.scripting.executeScript({
       target: { tabId: id, documentIds: [entry.documentId] },
       world: 'ISOLATED',
@@ -165,6 +183,7 @@ export async function readCodeModeDocument(
     await check();
     if (
       pinned.get(id) !== entry ||
+      entry.expiresAt <= performance.now() ||
       frame?.frameId !== 0 ||
       frame.documentId !== entry.documentId ||
       typeof frame.result !== 'string'

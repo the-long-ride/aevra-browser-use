@@ -3,17 +3,25 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { updateConfig } from '../src/config.js';
+import { ClientCredentials } from '../src/daemon/client-credentials.js';
 import { serve } from '../src/daemon/serve.js';
+import { installedExecutor } from '../src/mcp/code-mode-package.js';
+import { transportOptions } from './helpers/code-mode-executor.js';
 import { resolvePaths } from '../src/paths.js';
 import { pairCodeModePeer, type PeerCommand } from './helpers/code-mode-peer.js';
 
 test('Code Mode only reads specific owner-approved unchanged documents over the real MCP transport', async (t) => {
   const stateDir = mkdtempSync(path.join(tmpdir(), 'aevra-live-code-mode-'));
-  const daemon = await serve({
-    ...resolvePaths({ AEVRA_BROWSER_HOME: stateDir }),
-    ports: { pair: 0, mcp: 0, ws: 0, cdp: 0 },
-    codeMode: true,
-  });
+  updateConfig(stateDir, { codeMode: true });
+  const daemon = await serve(
+    {
+      ...resolvePaths({ AEVRA_BROWSER_HOME: stateDir }),
+      ports: { pair: 0, mcp: 0, ws: 0, cdp: 0 },
+      codeMode: true,
+    },
+    transportOptions(),
+  );
   assert.equal(daemon.status, 'started');
   if (daemon.status !== 'started') throw new Error('Daemon failed to start');
   t.after(async () => {
@@ -27,6 +35,7 @@ test('Code Mode only reads specific owner-approved unchanged documents over the 
     '22': 'https://news.example.org/second',
     '33': 'https://login.example.org/sign-in',
   };
+  let verifyChanged = false;
   let changed = false;
   let stall = false;
   const syntheticToken = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
@@ -41,16 +50,18 @@ test('Code Mode only reads specific owner-approved unchanged documents over the 
         originClass: 'NORMAL',
       }));
     if (command.op === 'code_mode_document') return { documentId: `doc-${command.params.tabId}` };
+    if (command.op === 'code_mode_verify')
+      return { documentId: verifyChanged ? 'replacement' : command.params.documentId };
     if (command.op === 'code_mode_read' && !stall)
       return {
         documentId: changed ? 'replacement-document' : command.params.documentId,
         text: `Document ${command.params.tabId} text. ${syntheticToken}`,
       };
   });
-  const rpc = async (name: string, args: object) => {
+  const rpc = async (name: string, args: object, token = mcpToken) => {
     const response = await fetch(`http://127.0.0.1:${ports.mcp}/mcp`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${mcpToken}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: 1,
@@ -84,15 +95,37 @@ test('Code Mode only reads specific owner-approved unchanged documents over the 
   assert.equal(session.status, 200);
   const cookie = session.headers.get('set-cookie')!.split(';')[0]!;
   const { csrf } = (await session.json()) as { csrf: string };
-  const approve = (action: string, id: keyof typeof urls, csrfValue = csrf) =>
+  const settings = await fetch(origin + '/api/settings', { headers: { cookie } });
+  const snapshot = (
+    (await settings.json()) as { snapshot: { codeMode: { recipient: { id: string } } } }
+  ).snapshot;
+  const recipient = snapshot.codeMode.recipient.id;
+  assert.ok(recipient);
+  const post = (action: string, id: keyof typeof urls, csrfValue = csrf, challenge?: string) =>
     fetch(origin + '/api/action', {
       method: 'POST',
       headers: { origin, cookie, 'x-aevra-csrf': csrfValue, 'content-type': 'application/json' },
-      body: JSON.stringify({ action, id, url: urls[id] }),
+      body: JSON.stringify({ action, id, url: urls[id], recipient, challenge }),
     });
+  const approve = async (action: string, id: keyof typeof urls, csrfValue = csrf) => {
+    if (action === 'code-mode-revoke') return post(action, id, csrfValue);
+    const prepared = await post('code-mode-prepare', id, csrfValue);
+    if (!prepared.ok) return prepared;
+    const { challenge } = (await prepared.json()) as { challenge: string };
+    assert.ok(challenge);
+    return post(action, id, csrfValue, challenge);
+  };
+  assert.equal((await post('code-mode-approve', '11')).status, 400);
+  verifyChanged = true;
+  assert.equal((await approve('code-mode-approve', '11')).status, 400);
+  verifyChanged = false;
   assert.equal((await approve('code-mode-approve', '11', 'invalid')).status, 403);
   assert.equal((await approve('code-mode-approve', '33')).status, 400);
   assert.equal((await approve('code-mode-approve', '11')).status, 200);
+  const secondClient = await new ClientCredentials(stateDir).create('other');
+  const denied = await rpc('code_mode', { script: a + 'return first;' }, secondClient.token);
+  assert.equal(denied.isError, true);
+  assert.ok(!commands.some((item) => item.op === 'code_mode_read'));
   const mixed = await read(a + b + 'return [first, second];');
   assert.equal(mixed.isError, true);
   assert.ok(!mixed.content[0]!.text.includes('Document 11'));
@@ -112,6 +145,43 @@ test('Code Mode only reads specific owner-approved unchanged documents over the 
     ],
   );
   assert.ok(!success.content[0]!.text.includes('news.example.org'));
+  await t.test(
+    'packaged runtime: model code branches across approved documents and only returns a summary',
+    {
+      skip: installedExecutor()
+        ? false
+        : 'Optional native runner not staged in this source checkout.',
+    },
+    async () => {
+      const count = () => commands.filter((c) => c.op === 'code_mode_read').length;
+      const before = count();
+      const branch = (match: string) =>
+        rpc('code_mode', {
+          code:
+            a +
+            'if (!first.text.includes(' +
+            JSON.stringify(match) +
+            ')) return 0;' +
+            b +
+            'return second.text.split(" ").filter(word => word === "Document").length;',
+        });
+      const skipped = await branch('absent');
+      assert.equal(skipped.isError, undefined);
+      assert.equal(JSON.parse(skipped.content[0]!.text).result, 0);
+      assert.equal(count(), before + 1);
+      const used = await branch('Document');
+      const value = JSON.parse(used.content[0]!.text);
+      assert.equal(value.untrusted, true);
+      assert.equal(value.result, 1);
+      assert.doesNotMatch(used.content[0]!.text, /Document 11|Document 22|ghp_|news.example.org/);
+      assert.equal(count(), before + 3);
+      await approve('code-mode-revoke', '22');
+      const blocked = await branch('Document');
+      assert.equal(blocked.isError, true);
+      assert.doesNotMatch(blocked.content[0]!.text, /Document 11|Document 22|ghp_/);
+      assert.equal((await approve('code-mode-approve', '22')).status, 200);
+    },
+  );
   const reads = commands.filter((item) => item.op === 'code_mode_read').length;
   assert.equal(
     (await read(a + 'const x = await tools.browser_navigate({}); return x;')).isError,
@@ -127,6 +197,9 @@ test('Code Mode only reads specific owner-approved unchanged documents over the 
   );
   assert.equal(commands.filter((item) => item.op === 'code_mode_read').length, reads);
 
+  verifyChanged = true;
+  assert.equal((await read(a + 'return first;')).isError, true);
+  verifyChanged = false;
   changed = true;
   const stale = await read(a + 'return first;');
   assert.equal(stale.isError, true);

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Optional local JavaScript Code Mode with typed discovery, a verified v1 runner, per-client read approvals and final document checks. Direct tools stay unchanged.
 - Add Firefox MV3 extension packaging and installation alongside Chromium.
 - Add incremental browser snapshot deltas, console and network log summaries, and direct CLI execution.
 

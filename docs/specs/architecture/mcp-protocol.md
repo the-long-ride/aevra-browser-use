@@ -4,11 +4,11 @@ id: "architecture.mcp-protocol"
 title: "MCP Protocol and Browser Tools Engine"
 kind: "architecture"
 status: "verified"
-summary: "Exposes 10 browser automation tools via JSON-RPC 2.0 stdio bridge and loopback HTTP transport with bearer token security."
+summary: "Exposes ten browser tools and optional isolated Code Mode via JSON-RPC 2.0 stdio bridge and loopback HTTP transport with bearer token security."
 tags: ["mcp", "tools", "protocol", "jsonrpc", "automation"]
-source_paths: ["src/daemon/mcp-http.ts", "src/mcp/handlers.ts", "src/mcp/jsonrpc.ts", "src/mcp/operations.ts", "src/mcp/schemas.ts", "src/mcp/tools.ts", "src/mcp/validate.ts"]
+source_paths: ["src/mcp/code-mode.ts", "src/mcp/code-mode-runner.ts", "src/mcp/code-mode-package.ts", "src/mcp/code-mode-legacy.ts", "src/daemon/code-mode-tabs.ts", "src/daemon/mcp-http.ts", "src/mcp/handlers.ts", "src/mcp/jsonrpc.ts", "src/mcp/operations.ts", "src/mcp/schemas.ts", "src/mcp/tools.ts", "src/mcp/validate.ts"]
 related_specs: ["architecture.daemon-and-lifecycle", "feature.agent-integration", "feature.extension-pairing"]
-last_doc_update_at: "2026-10-28T17:15:00Z"
+last_doc_update_at: "2026-12-16T07:57:00Z"
 last_verified_at: "2026-10-28T17:15:00Z"
 last_verified_code_commit: "3e1f006"
 last_source_change_commit: "3e1f006"
@@ -29,7 +29,7 @@ Aevra Browser exposes ten browser control tools compliant with the Model Context
   4. `browser_snapshot`: Captures accessibility-tree snapshots and page structural DOM nodes.
   5. `browser_act_many`: Executes a sequence of DOM actions (clicks, keyboard input, select, hover).
   6. `browser_read`: Reads text or DOM contents of a targeted element or the whole page.
-  7. `browser_execute_script`: Evaluates JavaScript in the tab execution context.
+  7. `browser_execute_script`: Runs bounded locator actions, not arbitrary JavaScript.
   8. `browser_logs`: Retrieves recent console and runtime logs from the page.
   9. `browser_status`: Reports connection state, attached tabs, and next-action guidance.
   10. `browser_disconnect`: Detaches from the active browser session.
@@ -79,18 +79,50 @@ Aevra Browser exposes ten browser control tools compliant with the Model Context
 <!-- BEGIN MANUAL NOTES -->
 <!-- END MANUAL NOTES -->
 
-
 ## Optional local Code Mode
 
-When explicitly enabled in daemon settings, the authenticated MCP catalog also
-offers `code_mode`. The local CSRF-protected settings UI can approve up to
-eight specific already-open Chromium HTTPS documents for up to 15 minutes.
-Approval is bound to the active paired-browser attachment, tab, URL, and
-Chromium document identity. The extension must confirm the source in the
-top-level isolated world. No direct or legacy read is used as a fallback.
+Disabled by default. At daemon startup, a verified platform-specific
+`code-mode-bin/<platform>-<arch>/aevra-code-mode[.exe]` and
+`manifest.json` with protocol 1 and matching SHA-256 are required. The
+trusted package, not the adjacent integrity manifest, establishes provenance.
+No environment or MCP parameter can supply a runner path. See [the setup
+guide](../../../README.md#optional-local-code-mode) for offline staging.
+A missing or invalid helper leaves all ten direct tools unchanged.
+The release matrix builds the artifact directly from an immutable Core
+revision in `scripts/code-mode-core-pin.json`. Platform jobs must pass
+an installed-package smoke. Read-only packaging rebuilds the npm tarball
+with the same three platform artifacts, verifies hashes and the Core revision
+and publishes that tested tarball only through the tagged release workflow.
 
-Each batch may perform at most three `read_tab` calls within five seconds and
-return up to 2,000 visible-text characters per read, with shared DLP and an
-untrusted-content marker. The script grammar has no general evaluation,
-discovery, input, mutation, credential, or network capabilities. The normal
-browser tools and their catalog remain unchanged when Code Mode is off.
+- `code_mode_search({query})`: bounded, case-insensitive name filter over
+  three static signatures, no tab or grant discovery.
+- `code_mode({code})`: an async JavaScript body in the isolated v1 runner.
+  A fresh process gets no inherited environment or shell. Only strict, ordered
+  JSON-line messages can call `tools.server_info({})`, `tools.capabilities({})`
+  or `tools.read_tab({tabId: string})`. No arbitrary tool router or evaluation
+  in Node or Chromium. A separate compatibility input, `script`, validates the
+  previous fixed grammar and target set before entering the same sandbox.
+- The normal response is `{result}`, with an untrusted marker and notice when
+  a page contributed. The legacy response preserves its earlier shape. The
+  daemon sends no intermediate reads, logs, source or guest exception text.
+  Returning an explicit page value can still expose that approved page text.
+- Limits: one active run per daemon, 4,096 UTF-8 source bytes, 8 KiB JSON
+  result, eight RPCs, three reads, 2,000 visible characters per read, five
+  seconds overall and at most 1,500 ms per extension RPC.
+- The authenticated settings UI grants at most eight ordinary HTTPS documents
+  for up to 15 minutes. The UI displays a credential fingerprint and uses
+  an opaque attachment token. Clicking an approval pins the current document
+  without text access. A single-use 60-second challenge verifies that same
+  document and attachment after owner confirmation. Each grant binds the connecting MCP bearer, paired peer,
+  attachment generation, tab, URL and Chromium document ID. Approvals needed
+  by a run must exist when it starts. The host checks request authorization,
+  policy, grant identity and expiry while calling and at final disclosure.
+  Disconnect aborts the worker, and the slot remains occupied until exit.
+  The extension checks the pinned top-level document again with
+  `code_mode_verify`, without reading more text or extending the grant.
+  A failed read, navigation, revoked or replaced grant, expired session,
+  attachment change or disabled feature invalidates the run. No fallback.
+- Transport, policy, protocol and packaging fixtures are in
+  `test/code-mode*.test.ts`; the conditional branch-and-summary smoke test
+  requires a staged real native runner. The extension peer in tests is
+  synthetic; this is not a live browser or real-page test.

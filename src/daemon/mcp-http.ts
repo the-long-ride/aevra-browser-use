@@ -32,7 +32,13 @@ export interface McpHttpDeps {
   verifyClient?(token: string): boolean;
   token: string;
   /** `client` is a stable, non-secret id of the bearer token that made the call. */
-  handle: (message: unknown, client: string) => Promise<object | null>;
+  handle: (
+    message: unknown,
+    client: string,
+    stillAuthorized: () => boolean,
+    signal: AbortSignal,
+    onDisclosure: (check: () => void) => void,
+  ) => Promise<object | null>;
   admin?: AdminHooks;
 }
 
@@ -91,11 +97,32 @@ async function handleMcp(
     });
     return;
   }
-  const reply = await deps.handle(message, clientOf(request));
+  const abort = new AbortController();
+  response.once('close', () => abort.abort());
+  let guard: (() => void) | undefined;
+  const reply = await deps.handle(
+    message,
+    clientOf(request),
+    () => {
+      if (response.destroyed) return false;
+      const bearer = /^Bearer (.+)$/.exec(String(request.headers.authorization ?? ''));
+      return bearerOk(request, deps.token) || (!!bearer && deps.verifyClient?.(bearer[1]) === true);
+    },
+    abort.signal,
+    (check) => {
+      guard = check;
+    },
+  );
   if (reply === null) {
     response.writeHead(202);
     response.end();
     return;
+  }
+  // No await between the last authorization check and the response write.
+  try {
+    guard?.();
+  } catch {
+    throw new HttpError(403, 'FORBIDDEN', 'Code Mode access changed.');
   }
   sendJson(response, 200, reply);
 }

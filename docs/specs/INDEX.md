@@ -8,9 +8,9 @@ Welcome to the Aevra Browser repository knowledge map. This directory contains e
   - *Tags*: `daemon`, `process`, `lock`, `lifecycle`, `stdio-bridge`
   - *Sources*: `src/daemon/serve.ts`, `src/daemon/lock.ts`, `src/daemon/browser-runtime.ts`, `src/bridge/stdio-bridge.ts`, `src/paths.ts`
 - [MCP Protocol and Browser Tools Engine](architecture/mcp-protocol.md)
-  - *Summary*: Exposes 10 browser automation tools via JSON-RPC 2.0 stdio bridge and loopback HTTP transport with bearer token security, snapshot deltas, and log summaries.
+  - *Summary*: Exposes 10 browser automation tools via JSON-RPC 2.0 stdio bridge and loopback HTTP transport with bearer token security, snapshot deltas, log summaries and an optional read-only Code Mode sandbox.
   - *Tags*: `mcp`, `tools`, `protocol`, `jsonrpc`, `automation`
-  - *Sources*: `src/daemon/mcp-http.ts`, `src/mcp/handlers.ts`, `src/mcp/diagnostics.ts`, `src/mcp/tools.ts`, `src/mcp/schemas.ts`, `src/mcp/operations.ts`, `src/mcp/jsonrpc.ts`, `src/mcp/validate.ts`
+  - *Sources*: `src/mcp/code-mode.ts`, `src/mcp/code-mode-runner.ts`, `src/mcp/code-mode-package.ts`, `src/mcp/code-mode-legacy.ts`, `src/daemon/code-mode-tabs.ts`, `src/daemon/mcp-http.ts`, `src/mcp/handlers.ts`, `src/mcp/diagnostics.ts`, `src/mcp/tools.ts`, `src/mcp/schemas.ts`, `src/mcp/operations.ts`, `src/mcp/jsonrpc.ts`, `src/mcp/validate.ts`
 
 ## Features & Integrations
 - [Browser Extension Pairing and Transport](features/extension-pairing.md)

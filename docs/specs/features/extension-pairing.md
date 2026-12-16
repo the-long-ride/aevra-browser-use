@@ -13,7 +13,7 @@ last_verified_at: "2026-12-16T10:13:31Z"
 last_verified_code_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
 last_source_change_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
 last_source_change_at: "2026-12-16T16:01:02+07:00"
-source_fingerprint: "sha256:01821dde42f831280a4c9d6b7ba774fae8debe1522f7e1af2846a944393f9022"
+source_fingerprint: "sha256:bc53e6d4ea6e6b626da28f69e84d669306795c5ba61187fec2895abcf1114daf"
 ---
 
 # Browser Extension Pairing and Transport
@@ -40,7 +40,7 @@ Aevra Browser pairs with Chromium-based browsers (Chrome, Edge, Brave, Chromium)
 The standalone Browser package and its GitHub tag are version 1.2.0. Both extension
 archives retain manifest version 1.3.0 from the checked shared snapshot. The release
 builder verifies every entry in `shared/aevra-source.json` before packing Chromium
-and derives Firefox from that build. The vendor driver and Core runner are separate
+and derives Firefox from that build. The packer takes the pinned Chromium declarations from the standalone development lock; it does not install the vendor development graph. The vendor driver and Core runner are separate
 pins. A Browser release does not silently refresh any of these three sources.
 
 ## Code map

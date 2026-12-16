@@ -13,7 +13,7 @@ last_verified_at: "2026-12-16T10:13:31Z"
 last_verified_code_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
 last_source_change_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
 last_source_change_at: "2026-12-16T16:01:02+07:00"
-source_fingerprint: "sha256:ed55022b97cb4f882a5bd5fed87e38b0f75b5001cf8cf90ad431e4eee47e4964"
+source_fingerprint: "sha256:ca13ee327007f5e9ecea23a7e1785d4b8eaadbaab2daa6ec8b2c10421e9452bc"
 ---
 
 # MCP Protocol and Browser Tools Engine

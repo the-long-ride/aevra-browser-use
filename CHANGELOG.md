@@ -14,6 +14,7 @@
 ### Security
 
 - Updated the locked development toolchain: cross-spawn 7.1.2, glob 14.0.9, minimatch 11.0.13 and semver 7.8.6. No production JavaScript dependencies changed.
+- Builds for both extension flavors use the same locked Chromium declarations from the standalone toolchain rather than installing the older vendor dev dependency graph.
 
 ## [1.1.0]
 

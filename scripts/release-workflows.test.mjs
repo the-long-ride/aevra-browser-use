@@ -42,6 +42,18 @@ test('CI builds pushes/PRs/manual runs and releases test/package the resolved ta
   assert.equal(readFileSync('.node-version', 'utf8').trim(), '24');
 });
 
+test('extension packaging uses the standalone locked Chrome declarations, not vendor installs', () => {
+  const builder = readFileSync('scripts/build-extension.mjs', 'utf8');
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+  assert.equal(pkg.devDependencies['@types/chrome'], '0.0.268');
+  assert.equal(lock.packages['node_modules/@types/chrome'].version, '0.0.268');
+  assert.equal(lock.packages['node_modules/@types/chrome'].dev, true);
+  assert.match(builder, /typeRoots = join\(root, 'node_modules', '@types'\)/);
+  assert.match(builder, /'--type-roots',\s+typeRoots/);
+  assert.doesNotMatch(builder, /npmCli|join\(aevra, 'node_modules/);
+});
+
 test('release target validates an existing versioned tag and emits its exact commit', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'aevra-release-'));
   t.after(() => {

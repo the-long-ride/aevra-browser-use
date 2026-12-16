@@ -47,6 +47,7 @@
     "test:package": "node scripts/verify-package-runtime.mjs"
   },
   "devDependencies": {
+    "@types/chrome": "0.0.268",
     "@types/node": "^22.0.0",
     "c8": "^12.0.0",
     "prettier": "^3.5.3",

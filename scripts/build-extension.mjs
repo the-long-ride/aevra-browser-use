@@ -24,30 +24,14 @@ assert.ok(
   'vendor/aevra is missing: run `git submodule update --init`',
 );
 
-// npm is invoked through its own entry point under this Node, so no shell or
-// .cmd shim is involved.
-const npmCli = [
-  join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  resolve(dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  process.env.npm_execpath,
-].find((candidate) => candidate && existsSync(candidate) && candidate.endsWith('npm-cli.js'));
-assert.ok(npmCli, 'Cannot locate npm-cli.js');
+// Use the same locked declaration files as the shared packer used
+// upstream, without installing the vendor's unrelated build/test tooling.
+const typeRoots = join(root, 'node_modules', '@types');
+assert.ok(
+  existsSync(join(typeRoots, 'chrome', 'package.json')),
+  'Browser extension typings are missing: run npm ci in aevra-browser-use',
+);
 
-function run(args) {
-  const result = spawnSync(process.execPath, args, {
-    cwd: aevra,
-    stdio: 'inherit',
-    windowsHide: true,
-  });
-  if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
-}
-
-// The packer needs TypeScript and @types/chrome. Install scripts stay off so
-// nothing from the dependency tree runs. Only install if not already present.
-if (!existsSync(join(aevra, 'node_modules', '@types', 'chrome'))) {
-  run([npmCli, 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--loglevel=error']);
-}
 const sharedManifest = JSON.parse(readFileSync(join(root, 'shared/aevra-source.json'), 'utf8'));
 // The snapshot must say which root release it came from (scripts/export-browser-shared.mjs).
 assert.match(
@@ -69,7 +53,7 @@ const packed = spawnSync(
     '--typescript',
     join(root, 'node_modules/typescript/bin/tsc'),
     '--type-roots',
-    join(aevra, 'node_modules/@types'),
+    typeRoots,
   ],
   { cwd: shared, stdio: 'inherit', windowsHide: true },
 );

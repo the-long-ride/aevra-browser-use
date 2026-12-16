@@ -83,6 +83,7 @@
   "skipped_source_paths": [],
   "notes": [
     "Full initial sync across all 35 TypeScript source files in src/.",
-    "Scoped Browser 1.2.0 release and Code Mode sync at 9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89, 2026-12-16T10:13:31Z: architecture/daemon-and-lifecycle.md, architecture/mcp-protocol.md, features/extension-pairing.md, features/web-ui.md, workflows/startup-ports-configuration.md. The repository-wide scan baseline is unchanged; independent shared/vendor extension and Core runner pins were not updated."
+    "Scoped Browser 1.2.0 release and Code Mode sync at 9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89, 2026-12-16T10:13:31Z: architecture/daemon-and-lifecycle.md, architecture/mcp-protocol.md, features/extension-pairing.md, features/web-ui.md, workflows/startup-ports-configuration.md. The repository-wide scan baseline is unchanged; independent shared/vendor extension and Core runner pins were not updated.",
+    "Scoped native Code Mode runner pin refresh (2026-12-16T10:48:58Z): architecture/mcp-protocol.md aligned with reviewed Core 43efca62ee8e63696d72fdb42c2ce1439f4693f9, Rust 1.97.1 and Wasmtime/WASI 50.0.4. Existing extension/driver provenance and repository-wide scan baseline are unchanged."
   ]
 }

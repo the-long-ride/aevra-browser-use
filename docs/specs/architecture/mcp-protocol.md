@@ -8,12 +8,12 @@ summary: "Exposes ten browser tools and optional isolated Code Mode via JSON-RPC
 tags: ["mcp", "tools", "protocol", "jsonrpc", "automation"]
 source_paths: ["scripts/assemble-code-mode-release.mjs", "scripts/build-code-mode-from-core.mjs", "scripts/code-mode-core-pin.json", "scripts/lib/code-mode-release.mjs", "scripts/release-target.mjs", "scripts/release-workflows.test.mjs", "scripts/stage-code-mode-runner.mjs", "scripts/verify-package-runtime.mjs", "shared/aevra/apps/extension/src/code-mode-read.ts", "shared/aevra/apps/extension/src/rpc-command.ts", "src/daemon/code-mode-tabs.ts", "src/daemon/mcp-http.ts", "src/mcp/code-mode-legacy.ts", "src/mcp/code-mode-package.ts", "src/mcp/code-mode-runner.ts", "src/mcp/code-mode.ts", "src/mcp/diagnostics.ts", "src/mcp/handlers.ts", "src/mcp/jsonrpc.ts", "src/mcp/operations.ts", "src/mcp/schemas.ts", "src/mcp/tools.ts", "src/mcp/validate.ts", "test/code-mode-broker.unit.test.ts", "test/code-mode-extension.unit.test.ts", "test/code-mode-live.integration.test.ts", "test/code-mode-package.unit.test.ts", "test/code-mode-runner.unit.test.ts", "test/code-mode.integration.test.ts", "test/mcp-http.security.test.ts"]
 related_specs: ["architecture.daemon-and-lifecycle", "feature.agent-integration", "feature.extension-pairing"]
-last_doc_update_at: "2026-12-16T10:13:31Z"
-last_verified_at: "2026-12-16T10:13:31Z"
+last_doc_update_at: "2026-12-16T10:48:58Z"
+last_verified_at: "2026-12-16T10:48:58Z"
 last_verified_code_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
 last_source_change_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
 last_source_change_at: "2026-12-16T16:01:02+07:00"
-source_fingerprint: "sha256:ca13ee327007f5e9ecea23a7e1785d4b8eaadbaab2daa6ec8b2c10421e9452bc"
+source_fingerprint: "sha256:a7c44d3fee8edcc22facf84d59ab9bc141493a610b793a4332404bebb003be3a"
 ---
 
 # MCP Protocol and Browser Tools Engine
@@ -90,7 +90,10 @@ guide](https://github.com/the-long-ride/aevra-browser-use#optional-local-code-mo
 A missing or invalid helper leaves all ten direct tools unchanged.
 The release matrix builds the artifact directly from an immutable Core
 revision in `scripts/code-mode-core-pin.json`. This revision is separate from
-Browser's npm version and the shared extension snapshot. Platform jobs must pass
+Browser's npm version and the shared extension snapshot. Browser 1.2.0 builds the
+runner from the reviewed Core revision with Rust 1.97.1 and Wasmtime/WASI 50.0.4;
+the v1 runner protocol, permissions, and shared browser snapshot do not change.
+Platform jobs must pass
 an installed-package smoke. Release assembly rebuilds the npm tarball
 with the same three platform artifacts, verifies hashes and the Core revision
 and publishes that tested tarball only through the tagged release workflow.

@@ -8,17 +8,19 @@
 
 ### Changed
 
-- Package and Web UI release metadata now identify Browser 1.2.0. Chromium and Firefox archives still inherit extension version 1.3.0 from the independent verified snapshot; this release does not repin the browser driver or Core runner.
+- Package and Web UI release metadata now identify Browser 1.2.0. Chromium and Firefox archives still inherit extension version 1.3.0 from the independent verified snapshot; the browser driver snapshot is unchanged.
 - The tagged-release pipeline builds the three native runner variants from an exact Core revision, verifies their hashes and installed-package startup, and uses the tested package for publication.
 
 ### Security
 
+- Pinned the native Code Mode runner to the reviewed Core revision with Wasmtime and WASI 50.0.4. The v1 runner protocol and existing capability boundaries are unchanged.
 - Updated the locked development toolchain: cross-spawn 7.1.2, glob 14.0.9, minimatch 11.0.13 and semver 7.8.6. No production JavaScript dependencies changed.
 - Builds for both extension flavors use the same locked Chromium declarations from the standalone toolchain rather than installing the older vendor dev dependency graph.
 
 ## [1.1.0]
 
 ### Added
+
 - Add Firefox MV3 extension packaging and installation alongside Chromium.
 - Add incremental browser snapshot deltas, console and network log summaries, and direct CLI execution.
 

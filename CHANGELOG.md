@@ -11,6 +11,10 @@
 - Package and Web UI release metadata now identify Browser 1.2.0. Chromium and Firefox archives still inherit extension version 1.3.0 from the independent verified snapshot; this release does not repin the browser driver or Core runner.
 - The tagged-release pipeline builds the three native runner variants from an exact Core revision, verifies their hashes and installed-package startup, and uses the tested package for publication.
 
+### Security
+
+- Updated the locked development toolchain: cross-spawn 7.1.2, glob 14.0.9, minimatch 11.0.13 and semver 7.8.6. No production JavaScript dependencies changed.
+
 ## [1.1.0]
 
 ### Added

@@ -6,14 +6,14 @@ kind: "feature"
 status: "verified"
 summary: "Single-use bootstrap authentication, CSRF protection, interactive settings management, llm.txt prompt bundling, and release download modal."
 tags: ["ui", "web", "settings", "guide", "about", "modal"]
-source_paths: ["src/ui/actions.ts", "src/ui/assets.ts", "src/ui/html.ts", "src/ui/script.ts", "src/ui/server.ts", "src/ui/session.ts", "src/ui/style.ts"]
+source_paths: ["package.json", "src/ui/actions.ts", "src/ui/assets.ts", "src/ui/code-mode-settings.ts", "src/ui/html.ts", "src/ui/script.ts", "src/ui/server.ts", "src/ui/session.ts", "src/ui/style.ts", "test/settings.integration.test.ts"]
 related_specs: ["architecture.daemon-and-lifecycle", "feature.agent-integration", "feature.extension-pairing"]
-last_doc_update_at: "2026-11-06T04:25:00Z"
-last_verified_at: "2026-11-06T04:25:00Z"
-last_verified_code_commit: "085afb9"
-last_source_change_commit: "085afb9"
-last_source_change_at: "2026-11-06T11:25:00+07:00"
-source_fingerprint: "sha256:0d88bb170b0de001154133caecae5a5fe276be2a7920fd58071d1d9541d2f75c"
+last_doc_update_at: "2026-12-16T10:13:31Z"
+last_verified_at: "2026-12-16T10:13:31Z"
+last_verified_code_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
+last_source_change_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
+last_source_change_at: "2026-12-16T16:01:02+07:00"
+source_fingerprint: "sha256:e4f9c8f985c7fa3c8c8cbb16f934d38409ed8ee580aa55199ff0c3d620904210"
 ---
 
 # Settings, Guide, and About Web UI
@@ -33,6 +33,7 @@ Aevra Browser includes an authenticated, zero-dependency browser management inte
 - **Three Core Tabs**:
   1. **Settings**:
      - Browser Connection panel with pairing code generator and paired profiles list.
+     - Optional local Code Mode switch and per-client document approvals. Code Mode remains off by default and needs a verified runner.
      - AI Agents panel with real-time green/red dot status indicators and install/uninstall actions.
      - Daemon Listeners, Idle Timeout & Paths form to modify ports, idle timeout limit (minutes, 0 to disable), and file locations.
   2. **Guide**:
@@ -45,7 +46,7 @@ Aevra Browser includes an authenticated, zero-dependency browser management inte
      - Full-width Support banner with official GitHub Octicon Star and Sponsor Heart SVGs.
 - **Extension Download Modal**:
   - Triggered by clicking the topbar `Browser` status chip.
-  - Dynamically binds download links to matching GitHub release tags (`v<version>`).
+  - Dynamically binds download links to matching Browser package release tags (`v<version>`). The HTML fallback uses the current Browser package version, not the independent extension manifest version.
   - Displays quick 3-step installation guide and CLI install command.
 
 ## Workflow
@@ -59,7 +60,8 @@ Aevra Browser includes an authenticated, zero-dependency browser management inte
 - `src/ui/session.ts` — In-memory session store, bootstrap token expiration, and CSRF token verification.
 - `src/ui/actions.ts` — Business logic backend handling `snapshot` queries and `mutate` commands.
 - `src/ui/assets.ts` — Static asset bundler serving HTML, CSS, JS, and reading `llm.txt`.
-- `src/ui/html.ts` — Single-page HTML markup including tabs, modals, and SVG icons.
+- `src/ui/html.ts` — Single-page HTML markup including tabs, release metadata fallback, modals, and SVG icons.
+- `src/ui/code-mode-settings.ts` — Code Mode settings markup and document approval controls.
 - `src/ui/style.ts` — Embedded CSS styles featuring light/dark variables, responsive grids, and clean developer console aesthetics.
 - `src/ui/script.ts` — Vanilla ES6 frontend application logic, API communication, DOM rendering, and tab routing.
 
@@ -72,12 +74,14 @@ Aevra Browser includes an authenticated, zero-dependency browser management inte
 
 ## Verification
 - `test/ui.integration.test.ts` verifies single-use bootstrap tokens, CSRF protection, and hostile Host header rejection.
+- `test/code-mode.integration.test.ts` verifies the authenticated settings route and approval flow.
 - `test/settings.integration.test.ts` tests configuration mutations, agent actions, and pairing revocation via UI action dispatcher.
 
 ## Related documentation
 - [Browser Daemon and Process Lifecycle](../architecture/daemon-and-lifecycle.md)
 - [AI Agent Discovery and Integrations](agent-integration.md)
 - [Browser Extension Pairing and Transport](extension-pairing.md)
+- [MCP Protocol and Browser Tools Engine](../architecture/mcp-protocol.md)
 
 ## Known limitations and open questions
 - Port modifications take effect on the next daemon restart; active connections remain on existing bound listeners until restarted.

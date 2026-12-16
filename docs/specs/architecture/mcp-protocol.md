@@ -6,14 +6,14 @@ kind: "architecture"
 status: "verified"
 summary: "Exposes ten browser tools and optional isolated Code Mode via JSON-RPC 2.0 stdio bridge and loopback HTTP transport with bearer token security."
 tags: ["mcp", "tools", "protocol", "jsonrpc", "automation"]
-source_paths: ["src/mcp/code-mode.ts", "src/mcp/code-mode-runner.ts", "src/mcp/code-mode-package.ts", "src/mcp/code-mode-legacy.ts", "src/daemon/code-mode-tabs.ts", "src/daemon/mcp-http.ts", "src/mcp/handlers.ts", "src/mcp/jsonrpc.ts", "src/mcp/operations.ts", "src/mcp/schemas.ts", "src/mcp/tools.ts", "src/mcp/validate.ts"]
+source_paths: ["scripts/assemble-code-mode-release.mjs", "scripts/build-code-mode-from-core.mjs", "scripts/code-mode-core-pin.json", "scripts/lib/code-mode-release.mjs", "scripts/release-target.mjs", "scripts/release-workflows.test.mjs", "scripts/stage-code-mode-runner.mjs", "scripts/verify-package-runtime.mjs", "shared/aevra/apps/extension/src/code-mode-read.ts", "shared/aevra/apps/extension/src/rpc-command.ts", "src/daemon/code-mode-tabs.ts", "src/daemon/mcp-http.ts", "src/mcp/code-mode-legacy.ts", "src/mcp/code-mode-package.ts", "src/mcp/code-mode-runner.ts", "src/mcp/code-mode.ts", "src/mcp/diagnostics.ts", "src/mcp/handlers.ts", "src/mcp/jsonrpc.ts", "src/mcp/operations.ts", "src/mcp/schemas.ts", "src/mcp/tools.ts", "src/mcp/validate.ts", "test/code-mode-broker.unit.test.ts", "test/code-mode-extension.unit.test.ts", "test/code-mode-live.integration.test.ts", "test/code-mode-package.unit.test.ts", "test/code-mode-runner.unit.test.ts", "test/code-mode.integration.test.ts", "test/mcp-http.security.test.ts"]
 related_specs: ["architecture.daemon-and-lifecycle", "feature.agent-integration", "feature.extension-pairing"]
-last_doc_update_at: "2026-12-16T07:57:00Z"
-last_verified_at: "2026-10-28T17:15:00Z"
-last_verified_code_commit: "3e1f006"
-last_source_change_commit: "3e1f006"
-last_source_change_at: "2026-10-28T11:33:34+07:00"
-source_fingerprint: "sha256:82040c65e402510f3513ad7fc57ae55242c233fe39f17abcb9f278ab439c5df7"
+last_doc_update_at: "2026-12-16T10:13:31Z"
+last_verified_at: "2026-12-16T10:13:31Z"
+last_verified_code_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
+last_source_change_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
+last_source_change_at: "2026-12-16T16:01:02+07:00"
+source_fingerprint: "sha256:ed55022b97cb4f882a5bd5fed87e38b0f75b5001cf8cf90ad431e4eee47e4964"
 ---
 
 # MCP Protocol and Browser Tools Engine
@@ -38,7 +38,7 @@ Aevra Browser exposes ten browser control tools compliant with the Model Context
 
 ## Workflow
 1. **Initialize**: Client sends JSON-RPC `initialize` request detailing protocol version and capabilities.
-2. **Tool Discovery**: Client requests `tools/list`, daemon returns full schemas for all 10 tools.
+2. **Tool Discovery**: Client requests `tools/list`, the daemon returns schemas for the ten direct tools. The two optional Code Mode tools appear only when Code Mode is available and enabled.
 3. **Execution**: Client issues `tools/call` with tool name and arguments.
 4. **Validation**: Arguments are validated strictly against schemas; unknown properties or malformed types return JSON-RPC error `-32602`.
 5. **Execution & Response**: Request is routed to `browser-runtime` driver; output is formatted into standard MCP text/image content items.
@@ -86,11 +86,12 @@ Disabled by default. At daemon startup, a verified platform-specific
 `manifest.json` with protocol 1 and matching SHA-256 are required. The
 trusted package, not the adjacent integrity manifest, establishes provenance.
 No environment or MCP parameter can supply a runner path. See [the setup
-guide](../../../README.md#optional-local-code-mode) for offline staging.
+guide](https://github.com/the-long-ride/aevra-browser-use#optional-local-code-mode) for offline staging.
 A missing or invalid helper leaves all ten direct tools unchanged.
 The release matrix builds the artifact directly from an immutable Core
-revision in `scripts/code-mode-core-pin.json`. Platform jobs must pass
-an installed-package smoke. Read-only packaging rebuilds the npm tarball
+revision in `scripts/code-mode-core-pin.json`. This revision is separate from
+Browser's npm version and the shared extension snapshot. Platform jobs must pass
+an installed-package smoke. Release assembly rebuilds the npm tarball
 with the same three platform artifacts, verifies hashes and the Core revision
 and publishes that tested tarball only through the tagged release workflow.
 
@@ -123,6 +124,6 @@ and publishes that tested tarball only through the tagged release workflow.
   A failed read, navigation, revoked or replaced grant, expired session,
   attachment change or disabled feature invalidates the run. No fallback.
 - Transport, policy, protocol and packaging fixtures are in
-  `test/code-mode*.test.ts`; the conditional branch-and-summary smoke test
+  `test/code-mode*.test.ts` and `scripts/release-workflows.test.mjs`; the conditional branch-and-summary smoke test
   requires a staged real native runner. The extension peer in tests is
   synthetic; this is not a live browser or real-page test.

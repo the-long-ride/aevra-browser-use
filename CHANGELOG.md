@@ -1,10 +1,19 @@
 # Changelog
 
-## [1.1.0] - Unreleased
+## [1.2.0] - Unreleased
 
 ### Added
 
-- Optional local JavaScript Code Mode with typed discovery, a verified v1 runner, per-client read approvals and final document checks. Direct tools stay unchanged.
+- Optional local, read-only JavaScript Code Mode with typed discovery, a verified v1 runner, per-client document approvals and final document checks. The ten direct tools continue working unchanged when Code Mode is disabled or unavailable.
+
+### Changed
+
+- Package and Web UI release metadata now identify Browser 1.2.0. Chromium and Firefox archives still inherit extension version 1.3.0 from the independent verified snapshot; this release does not repin the browser driver or Core runner.
+- The tagged-release pipeline builds the three native runner variants from an exact Core revision, verifies their hashes and installed-package startup, and uses the tested package for publication.
+
+## [1.1.0]
+
+### Added
 - Add Firefox MV3 extension packaging and installation alongside Chromium.
 - Add incremental browser snapshot deltas, console and network log summaries, and direct CLI execution.
 

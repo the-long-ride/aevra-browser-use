@@ -1,7 +1,8 @@
 # Aevra Browser — Architecture & Usage Guide for AI Assistants (llm.txt)
 
 > **Specification, Troubleshooting & Operator Reference for Language Models**
-> Version: 1.1.0
+> Browser package version: 1.2.0
+> Packaged Chromium/Firefox extension version: 1.3.0 (independent shared snapshot)
 > License: MIT
 > Author: the-long-ride (made by <3)
 > Repository: https://github.com/the-long-ride/aevra-browser-use

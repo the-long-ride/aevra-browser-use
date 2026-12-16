@@ -9,11 +9,11 @@ tags: ["ports", "configuration", "precedence", "cli", "startup"]
 source_paths: ["src/cli-args.ts", "src/cli-commands.ts", "src/cli.ts", "src/config-cli.ts", "src/config.ts", "src/startup-ports.ts", "src/vendor.ts", "src/version.ts"]
 related_specs: ["architecture.daemon-and-lifecycle", "feature.agent-integration", "feature.web-ui"]
 last_doc_update_at: "2026-10-28T17:25:00Z"
-last_verified_at: "2026-10-28T17:25:00Z"
-last_verified_code_commit: "3e1f006"
-last_source_change_commit: "3e1f006"
-last_source_change_at: "2026-10-28T17:25:00+07:00"
-source_fingerprint: "sha256:15c76c7cdbd2fc90cbb66dff4eea1f747b1e1d5d776f678d58592c986174ca74"
+last_verified_at: "2026-12-16T10:13:31Z"
+last_verified_code_commit: "9e83ed426cb9a32ee474d6f5dd1bcd032cfdac89"
+last_source_change_commit: "eadf73aeebd39b72708e30bfd6899f0f89003ea4"
+last_source_change_at: "2026-12-09T15:40:26+07:00"
+source_fingerprint: "sha256:51e4d0f1869759b5b4b576390c2eea4aa83e04d09358266e5903c0acba556d5c"
 ---
 
 # Startup Ports and Configuration Resolution

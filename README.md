@@ -7,7 +7,7 @@ extension and CDP drivers. It exposes aevra's ten `browser_*` tools over loopbac
 HTTP, and a stdio bridge lets any number of MCP clients share the same paired
 browser. The package needs Node.js 24 or newer. Native agent configuration uses small TOML and JSONC parser dependencies.
 
-**Current source version:** `1.1.0`. **Compatibility:** the browser drivers are pinned to the aevra v1.2.1 snapshot. The
+**Current Browser source version:** `1.2.0`. **Compatibility:** the browser drivers are pinned to the aevra v1.2.1 snapshot. The
 extension is built from the checked root-source snapshot in `shared/aevra` and is
 published as a zip release asset.
 
@@ -41,9 +41,9 @@ Choose Browser for browser-only automation on a single-user machine. Choose the 
 
 ## Current release and compatibility
 
-Version **1.1.0** adds Firefox extension packaging, snapshot deltas, console and network log summaries, and direct CLI execution. It retains custom startup listener ports through a consecutive base block or individual listener options, including daemon auto-start and installed stdio agents. It retains the standalone daemon/bridge, one-time pairing, extension installation, explicit CDP attachment, listener health and loopback authentication. See the [changelog](CHANGELOG.md) for release changes and the [documentation index](docs/README.md) for implemented specifications.
+Version **1.2.0** adds optional local, read-only JavaScript Code Mode for explicitly approved browser documents. The ten direct browser tools remain available if Code Mode is off or its runner is missing. Firefox extension support, snapshot deltas, console and network log summaries, and direct CLI execution remain available. See the [changelog](CHANGELOG.md) for release changes and the [documentation index](docs/README.md) for implemented specifications.
 
-The browser drivers remain pinned to **Aevra v1.2.1**. The shared extension and agent integration sources are separately recorded in `shared/aevra-source.json`. Root Aevra and Aevra Desktop have independent release scopes; updating a sibling repository does not update this package's bundled snapshot. Use the [gateway](https://github.com/the-long-ride/aevra) for its current MCP management, token statistics and wider workspace features.
+The browser drivers remain pinned to **Aevra v1.2.1**. The Chromium and Firefox archives keep extension version **1.3.0**, inherited independently from the checked shared extension snapshot. Shared extension and agent integration sources are recorded in `shared/aevra-source.json`; the standalone release tag identifies the Browser package, not the extension manifest version. Root Aevra and Aevra Desktop have independent release scopes; updating a sibling repository does not update this package's bundled snapshot. Use the [gateway](https://github.com/the-long-ride/aevra) for its current MCP management, token statistics and wider workspace features.
 
 ## Quick start
 

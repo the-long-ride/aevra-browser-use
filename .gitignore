@@ -24,3 +24,6 @@ Desktop.ini
 *.tsbuildinfo
 shared/aevra/apps/extension/build/
 shared/aevra/apps/extension/dist/
+
+# Optional verified runner is staged by the local packaging step.
+/code-mode-bin/

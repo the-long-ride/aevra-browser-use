@@ -62,6 +62,11 @@ export const HTML = String.raw`<!doctype html>
             </div>
             <div class="sub-head">Paired Profiles</div>
             <div id="profiles" class="profiles-list"></div>
+            <div id="code-mode-approvals" hidden>
+              <div class="sub-head">Code Mode Read Approvals</div>
+              <p class="muted">Allow the attaching MCP client to read visible text from selected Chromium documents for up to 15 minutes. Reloading or navigating requires approval again.</p>
+              <div id="code-mode-tabs" class="profiles-list"></div>
+            </div>
           </section>
 
           <section class="panel" aria-labelledby="agents-title">
@@ -84,8 +89,8 @@ export const HTML = String.raw`<!doctype html>
           <section class="panel full-width" aria-labelledby="config-title">
             <div class="panel-head">
               <div>
-                <h3 id="config-title">Daemon Listeners &amp; Paths</h3>
-                <p class="muted">Changes take effect on daemon restart. Saved connection stays open.</p>
+                <h3 id="config-title">Daemon Settings</h3>
+                <p class="muted">Restart the daemon to enable local Code Mode. It requires a verified runner and only reads approved tab text.</p>
               </div>
               <button type="submit" form="config" class="primary">Save Configuration</button>
             </div>
@@ -137,7 +142,7 @@ export const HTML = String.raw`<!doctype html>
                 <h3>Aevra Browser</h3>
                 <p class="muted">Local browser automation engine for AI assistants</p>
               </div>
-              <span class="about-version-badge" id="about-version">v1.1.0</span>
+              <span class="about-version-badge" id="about-version">v1.2.0</span>
             </div>
             <p class="about-description">
               Aevra Browser gives AI assistants deep, deterministic control over real web browsers
@@ -229,14 +234,14 @@ export const HTML = String.raw`<!doctype html>
           </p>
           <div class="modal-release-meta">
             <span class="modal-meta-label">Release Tag:</span>
-            <span class="modal-tag-pill" id="modal-tag-version">v1.1.0</span>
+            <span class="modal-tag-pill" id="modal-tag-version">v1.2.0</span>
           </div>
           <div class="modal-actions-grid">
-            <a id="modal-download-link" class="modal-btn primary" href="https://github.com/the-long-ride/aevra-browser-use/releases/download/v1.1.0/aevra-browser-extension.zip" target="_blank" rel="noreferrer" download>
+            <a id="modal-download-link" class="modal-btn primary" href="https://github.com/the-long-ride/aevra-browser-use/releases/download/v1.2.0/aevra-browser-extension.zip" target="_blank" rel="noreferrer" download>
               <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 12 3.5 7.5h3V1h3v6.5h3L8 12zm-7 2h14v1.5H1V14z"/></svg>
               <span>Download Extension (.zip)</span>
             </a>
-            <a id="modal-release-link" class="modal-btn" href="https://github.com/the-long-ride/aevra-browser-use/releases/tag/v1.1.0" target="_blank" rel="noreferrer">
+            <a id="modal-release-link" class="modal-btn" href="https://github.com/the-long-ride/aevra-browser-use/releases/tag/v1.2.0" target="_blank" rel="noreferrer">
               <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11"/></svg>
               <span>View GitHub Release</span>
             </a>

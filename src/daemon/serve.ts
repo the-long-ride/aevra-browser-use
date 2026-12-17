@@ -3,6 +3,8 @@ import { mkdirSync } from 'node:fs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Paths } from '../paths.js';
+import { createCodeMode } from '../mcp/code-mode.js';
+import type { Executor } from '../mcp/code-mode-package.js';
 import { callBrowserTool } from '../mcp/handlers.js';
 import { handleJsonRpc } from '../mcp/jsonrpc.js';
 import { BROWSER_TOOLS } from '../mcp/tools.js';
@@ -32,6 +34,8 @@ export type ServeResult =
     };
 
 export interface ServeOptions {
+  /** Trusted in-process test seam. Never populated by CLI settings, requests or environment. */
+  codeModeExecutor?: Executor;
   /** Stop on SIGINT / SIGTERM. The CLI turns this on; tests leave it off. */
   handleSignals?: boolean;
   /** Explicit idle timeout in milliseconds; overrides paths.idleTimeout when provided. */
@@ -187,10 +191,17 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
       touch();
       return uiSessions.bootstrap();
     };
-    const actions = settingsActions(paths, admin, () => {
-      touch();
-      return runtime.status();
-    });
+    const local = createCodeMode(paths, runtime.codeModeTabs, options.codeModeExecutor);
+    const actions = settingsActions(
+      paths,
+      admin,
+      () => {
+        touch();
+        return runtime.status();
+      },
+      undefined,
+      local.available() ? runtime.codeModeTabs : undefined,
+    );
     const pairing = createPairingServer({
       handleUi: (req, res) => {
         touch();
@@ -211,14 +222,23 @@ export async function serve(paths: Paths, options: ServeOptions = {}): Promise<S
     const mcp = createMcpHttpServer({
       verifyClient: (token) => clients.verify(token),
       token: mcpToken,
-      handle: (message, client) => {
+      handle: (message, client, stillAuthorized, signal, onDisclosure) => {
         touch();
         return handleJsonRpc(
           message,
           {
-            list: () => BROWSER_TOOLS,
-            call: (name, args, session) => {
+            list: () => [...BROWSER_TOOLS, ...local.list()],
+            async call(name, args, session) {
               touch();
+              if (name === 'code_mode' || name === 'code_mode_search')
+                return local.invoke(
+                  name,
+                  args,
+                  client,
+                  () => !stopping && stillAuthorized(),
+                  signal,
+                  onDisclosure,
+                );
               return callBrowserTool(runtime, name, args, session);
             },
           },

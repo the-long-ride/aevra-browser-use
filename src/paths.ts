@@ -19,6 +19,7 @@ export interface Paths {
   ports: Ports;
   startupPorts?: StartupPorts;
   idleTimeout: number;
+  codeMode?: boolean;
   /** True when the state directory is the platform default, however it was named. */
   isDefaultStateDir?: boolean;
   /** True when extensionDir was saved or set in the environment. */
@@ -97,6 +98,7 @@ export function resolvePaths(
         cdp: readPort(env, PORT_ENV.cdp[0], config.cdpPort),
       },
       idleTimeout: typeof config.idleTimeout === 'number' ? config.idleTimeout : 30,
+      codeMode: config.codeMode,
       isDefaultStateDir: isDefault(stateDir, env, platform, home),
       extensionDirExplicit: Boolean(config.extensionDir),
       ...(configProblem ? { configProblem } : {}),

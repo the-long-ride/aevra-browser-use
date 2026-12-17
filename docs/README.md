@@ -1,6 +1,6 @@
 # Aevra Browser documentation
 
-Current product version: **1.1.0**.
+Current Browser package version: **1.2.0**. Bundled extension version: **1.3.0**.
 
 - [Getting started, commands and configuration](../README.md)
 - [Release history](../CHANGELOG.md)

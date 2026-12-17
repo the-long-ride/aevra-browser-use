@@ -7,7 +7,7 @@ extension and CDP drivers. It exposes aevra's ten `browser_*` tools over loopbac
 HTTP, and a stdio bridge lets any number of MCP clients share the same paired
 browser. The package needs Node.js 24 or newer. Native agent configuration uses small TOML and JSONC parser dependencies.
 
-**Current source version:** `1.1.0`. **Compatibility:** the browser drivers are pinned to the aevra v1.2.1 snapshot. The
+**Current Browser source version:** `1.2.0`. **Compatibility:** the browser drivers are pinned to the aevra v1.2.1 snapshot. The
 extension is built from the checked root-source snapshot in `shared/aevra` and is
 published as a zip release asset.
 
@@ -41,9 +41,9 @@ Choose Browser for browser-only automation on a single-user machine. Choose the 
 
 ## Current release and compatibility
 
-Version **1.1.0** adds Firefox extension packaging, snapshot deltas, console and network log summaries, and direct CLI execution. It retains custom startup listener ports through a consecutive base block or individual listener options, including daemon auto-start and installed stdio agents. It retains the standalone daemon/bridge, one-time pairing, extension installation, explicit CDP attachment, listener health and loopback authentication. See the [changelog](CHANGELOG.md) for release changes and the [documentation index](docs/README.md) for implemented specifications.
+Version **1.2.0** adds optional local, read-only JavaScript Code Mode for explicitly approved browser documents. The ten direct browser tools remain available if Code Mode is off or its runner is missing. Firefox extension support, snapshot deltas, console and network log summaries, and direct CLI execution remain available. See the [changelog](CHANGELOG.md) for release changes and the [documentation index](docs/README.md) for implemented specifications.
 
-The browser drivers remain pinned to **Aevra v1.2.1**. The shared extension and agent integration sources are separately recorded in `shared/aevra-source.json`. Root Aevra and Aevra Desktop have independent release scopes; updating a sibling repository does not update this package's bundled snapshot. Use the [gateway](https://github.com/the-long-ride/aevra) for its current MCP management, token statistics and wider workspace features.
+The browser drivers remain pinned to **Aevra v1.2.1**. The Chromium and Firefox archives keep extension version **1.3.0**, inherited independently from the checked shared extension snapshot. Shared extension and agent integration sources are recorded in `shared/aevra-source.json`; the standalone release tag identifies the Browser package, not the extension manifest version. Root Aevra and Aevra Desktop have independent release scopes; updating a sibling repository does not update this package's bundled snapshot. Use the [gateway](https://github.com/the-long-ride/aevra) for its current MCP management, token statistics and wider workspace features.
 
 ## Quick start
 
@@ -285,3 +285,87 @@ file the package needs is not shipped. Bumping the submodule is its own commit.
 ## License
 
 [MIT](LICENSE).
+
+## Optional local Code Mode
+
+Code Mode runs a JavaScript **async function body** in an isolated, one-shot local
+runner, not in the daemon or the page. It is off by default. The ten direct
+`browser_*` tools do not change.
+
+### Install the optional runtime
+
+Validated releases bundle the protocol-v1 `aevra-code-mode` helper for
+Linux x64 (Ubuntu 24.04 runner), macOS arm64 (macOS 15 runner) and Windows x64
+(Windows Server 2025 runner). A compatible host is required; the Linux helper
+uses glibc. Releases build each helper from the same reviewed Core commit in [the release pin](scripts/code-mode-core-pin.json)
+and require the real installed package to pass on each platform. A manual
+release must run from the same existing version tag, not a branch. Do not move
+release tags; the publishing job rechecks the remote tag against the tested
+revision before publishing. A source-only
+checkout or an ordinary npm pack without a staged helper does **not** include
+this native runtime. Other platforms retain the ten direct tools. When it is
+missing or invalid the daemon does not advertise the two Code Mode tools.
+There is no PATH lookup, automatic download, environment override for the
+executable, or fallback to host JavaScript.
+
+For a local package build, obtain the runner for the current OS/architecture
+from a trusted Aevra build, verify the build's provenance and SHA-256
+independently. To build it from source, use the pinned revision of the
+[Core runtime](https://github.com/the-long-ride/aevra), install its
+documented Rust/WASI toolchain and run `npm run build:code-mode` there.
+Then in a clean browser checkout:
+
+```sh
+npm ci
+npm run code-mode:stage -- /absolute/path/to/aevra-code-mode <trusted-lowercase-sha256>
+npm run build
+npm run test:package -- --require-code-mode
+npm test -- code-mode
+```
+
+On Windows supply the absolute path to `aevra-code-mode.exe`. Staging only
+copies verified bytes into a fresh `code-mode-bin/<platform>-<arch>/` directory.
+The packaged smoke test executes the real runner when staged. Trust the
+package and build source, not an untrusted binary with its own checksum.
+No Aevra core daemon or cloud account is required.
+
+### Approve and use
+
+1. In `aevra-browser ui`, enable **Code Mode (approved tab reads)** under
+   **Daemon Settings**, save, restart the daemon and reconnect. CLI:
+   `aevra-browser config set codeMode true`. Explicit
+   `AEVRA_BROWSER_CODE_MODE=true` or `false` overrides the setting.
+2. From the MCP client that will use the grant, call `browser_connect` with
+   the current paired Chromium extension. Open the desired pages yourself.
+   Refresh **Code Mode Read Approvals**. Check the attaching credential's
+   fingerprint, select **Allow text reads** and confirm the current page
+   within one minute. A pending confirmation grants no text access. Starting
+   reapproval invalidates the previous grant, even if you cancel.
+3. Call `code_mode_search` with `{"query":"tab"}` for the typed reader or
+   `{"query":""}` for all available methods. This never lists actual tabs.
+   Send the following as `code` to `code_mode`, substituting approved IDs:
+
+```js
+const first = await tools.read_tab({ tabId: '123' });
+if (!first.text.includes('Release notes')) return 0;
+const second = await tools.read_tab({ tabId: '456' });
+return second.text.split(' ').filter((word) => word === 'fix').length;
+```
+
+Only the computed JSON result returns, marked untrusted when a page was read.
+Choose a projection rather than returning page text. The legacy `script` input
+still requires its original fixed assignment-and-return syntax and response
+shape, but uses the **same sandbox** after preflight. Never send both fields.
+
+Approvals are tied to the connecting MCP credential, paired attachment, tab,
+URL and current document. They last at most 15 minutes. Revocation, navigation,
+reload or reconnect invalidates the grant. Password pages, sensitive origins,
+CDP, Firefox without document targeting and old extensions fail closed. The
+only capabilities are `tools.server_info({})`, `tools.capabilities({})` and
+`tools.read_tab({ tabId })` for approved ordinary HTTPS pages. No browsing
+actions, shell, network, approvals, or access to files, forms, markup or logs.
+
+Budget per run: 4,096 UTF-8 source bytes, five seconds, eight broker calls,
+three reads, 2,000 visible characters per read, and 8 KiB of JSON output.
+Recognized secrets are redacted before page text reaches the runner. A denied
+read invalidates the whole result, even if the code handles the failure.

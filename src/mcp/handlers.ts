@@ -107,12 +107,20 @@ async function statusTool(runtime: BrowserRuntimeApi, policy: Policy): Promise<u
   };
 }
 
-async function connectTool(runtime: BrowserRuntimeApi, args: Args, policy: Policy) {
-  const info = await runtime.connect({
-    transport: args.transport === 'cdp' ? 'cdp' : 'extension',
-    ...(args.cdpPort === undefined ? {} : { cdpPort: Number(args.cdpPort) }),
-    ...(args.tabId === undefined ? {} : { tabId: String(args.tabId) }),
-  });
+async function connectTool(
+  runtime: BrowserRuntimeApi,
+  args: Args,
+  policy: Policy,
+  client?: string,
+) {
+  const info = await runtime.connect(
+    {
+      transport: args.transport === 'cdp' ? 'cdp' : 'extension',
+      ...(args.cdpPort === undefined ? {} : { cdpPort: Number(args.cdpPort) }),
+      ...(args.tabId === undefined ? {} : { tabId: String(args.tabId) }),
+    },
+    client,
+  );
   return { ...info, tabs: reclassifyOrigins(info.tabs, policy) };
 }
 
@@ -218,7 +226,8 @@ export async function callBrowserTool(
     const input = validateArgs(definition!.inputSchema, args);
     const policy = runtime.originPolicy();
     if (name === 'browser_status') return shape(await statusTool(runtime, policy));
-    if (name === 'browser_connect') return shape(await connectTool(runtime, input, policy));
+    if (name === 'browser_connect')
+      return shape(await connectTool(runtime, input, policy, session));
     if (name === 'browser_disconnect') {
       clearSnapshotHistory(runtime);
       await runtime.disconnect();

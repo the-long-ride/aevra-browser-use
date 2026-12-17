@@ -1,6 +1,6 @@
 {
   "name": "@the-long-ride/aevra-browser",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Standalone browser-control MCP server built on aevra's extension and CDP drivers.",
   "type": "module",
   "license": "MIT",
@@ -34,6 +34,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "code-mode:stage": "node scripts/stage-code-mode-runner.mjs",
     "test": "node scripts/test.mjs",
     "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.typecheck.json",
     "lint": "node scripts/loc-lint.mjs && npm run lint:unused",
@@ -46,6 +47,7 @@
     "test:package": "node scripts/verify-package-runtime.mjs"
   },
   "devDependencies": {
+    "@types/chrome": "0.0.268",
     "@types/node": "^22.0.0",
     "c8": "^12.0.0",
     "prettier": "^3.5.3",
@@ -55,6 +57,7 @@
     "aevra-browser": "dist/src/cli.js"
   },
   "files": [
+    "code-mode-bin",
     "dist/src",
     "dist/vendor",
     "dist/shared/aevra/packages/agent-integration/src",
@@ -70,7 +73,9 @@
     "smol-toml": "^1.9.1"
   },
   "overrides": {
-    "minimatch": "^11.0.5",
-    "glob": "^14.0.4"
+    "cross-spawn": "^7.1.2",
+    "glob": "^15.0.5",
+    "minimatch": "^11.0.13",
+    "semver": "^7.8.6"
   }
 }

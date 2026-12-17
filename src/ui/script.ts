@@ -1,3 +1,5 @@
+import { CODE_MODE_SETTINGS_SCRIPT } from './code-mode-settings.js';
+
 export const SCRIPT = String.raw`"use strict";
 let csrf = "";
 let snapshot;
@@ -186,6 +188,8 @@ async function refresh() {
   render();
 }
 
+${CODE_MODE_SETTINGS_SCRIPT}
+
 function render() {
   const s = snapshot;
   const conn = s.status?.connectionState;
@@ -208,7 +212,8 @@ function render() {
   $("fields").replaceChildren();
   const labelMap = {
     pairPort: "Pairing port", mcpPort: "MCP HTTP port", wsPort: "Extension WS port",
-    cdpPort: "CDP port", extensionDir: "Extension path", idleTimeout: "Idle timeout (minutes, 0 to disable)"
+    cdpPort: "CDP port", extensionDir: "Extension path", idleTimeout: "Idle timeout (minutes, 0 to disable)",
+    codeMode: "Code Mode (approved tab reads)"
   };
   for (const [key, value] of Object.entries(s.config.effective)) {
     const row = document.createElement("div");
@@ -225,8 +230,9 @@ function render() {
     const input = document.createElement("input");
     input.id = key;
     input.name = key;
-    input.value = value;
-    input.type = key === "extensionDir" ? "text" : "number";
+    input.type = key === "codeMode" ? "checkbox" : key === "extensionDir" ? "text" : "number";
+    if (input.type === "checkbox") input.checked = value;
+    else input.value = value;
     if (input.type === "number") {
       input.min = key === "idleTimeout" ? "0" : "1";
       input.max = key === "idleTimeout" ? "525600" : "65535";
@@ -237,6 +243,7 @@ function render() {
     $("fields").append(row);
   }
 
+  renderCodeModeTabs(s);
   $("profiles").replaceChildren();
   if (pairings.length === 0) {
     const empty = document.createElement("div");
@@ -294,10 +301,11 @@ $("config").onsubmit = (e) => {
     for (const input of $("fields").querySelectorAll("input"))
       if (!input.disabled)
         settings[input.name] =
-          input.type === "number" ? Number(input.value) : input.value;
+          input.type === "checkbox" ? input.checked :
+            input.type === "number" ? Number(input.value) : input.value;
     await action({ action: "config", settings });
     await refresh();
-    notice("Saved. Restart the daemon to apply listener changes.");
+    notice("Saved. Restart the daemon to apply listener or Code Mode changes.");
   });
 };
 

@@ -271,3 +271,67 @@ test('each bearer token reaches the handler as its own client id, never as the t
     assert.equal(id.includes(TOKEN), false);
   }
 });
+
+test('MCP refuses stale sensitive replies just before serialization', async (t) => {
+  let enabled = true;
+  const server = createMcpHttpServer({
+    token: TOKEN,
+    verifyClient: (token) => enabled && token === 'session',
+    handle: async (_message, _client, stillAuthorized, _signal, onDisclosure) => {
+      assert.equal(stillAuthorized(), true);
+      onDisclosure(() => {
+        if (!stillAuthorized()) throw new Error('private reason');
+      });
+      await Promise.resolve();
+      enabled = false;
+      return { data: 'withheld' };
+    },
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const reply = await call(server, {
+    headers: { authorization: 'Bearer session' },
+    body: rpc('ping'),
+  });
+  assert.equal(reply.status, 403);
+  assert.doesNotMatch(reply.body, /withheld|private reason/);
+});
+
+test('closing the HTTP client aborts the pending broker signal', async (t) => {
+  let start!: () => void, stop!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  const stopped = new Promise<void>((resolve) => {
+    stop = resolve;
+  });
+  const server = createMcpHttpServer({
+    token: TOKEN,
+    handle: async (_message, _client, stillAuthorized, signal) => {
+      signal.addEventListener(
+        'abort',
+        () => {
+          if (!stillAuthorized()) stop();
+        },
+        { once: true },
+      );
+      start();
+      await stopped;
+      return null;
+    },
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const req = request({
+    host: '127.0.0.1',
+    port: (server.address() as AddressInfo).port,
+    path: '/mcp',
+    method: 'POST',
+    headers: auth,
+  });
+  req.on('error', () => {});
+  req.end(rpc('ping'));
+  await ready;
+  req.destroy();
+  await stopped;
+});

@@ -1,6 +1,23 @@
 # Changelog
 
-## [1.1.0] - Unreleased
+## [1.2.0] - Unreleased
+
+### Added
+
+- Optional local, read-only JavaScript Code Mode with typed discovery, a verified v1 runner, per-client document approvals and final document checks. The ten direct tools continue working unchanged when Code Mode is disabled or unavailable.
+
+### Changed
+
+- Package and Web UI release metadata now identify Browser 1.2.0. Chromium and Firefox archives still inherit extension version 1.3.0 from the independent verified snapshot; the browser driver snapshot is unchanged.
+- The tagged-release pipeline builds the three native runner variants from an exact Core revision, verifies their hashes and installed-package startup, and uses the tested package for publication.
+
+### Security
+
+- Pinned the native Code Mode runner to the reviewed Core revision with Wasmtime and WASI 50.0.4. The v1 runner protocol and existing capability boundaries are unchanged.
+- Updated the locked development toolchain: cross-spawn 7.1.2, glob 14.0.9, minimatch 11.0.13 and semver 7.8.6. No production JavaScript dependencies changed.
+- Builds for both extension flavors use the same locked Chromium declarations from the standalone toolchain rather than installing the older vendor dev dependency graph.
+
+## [1.1.0]
 
 ### Added
 
